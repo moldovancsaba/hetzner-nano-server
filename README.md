@@ -84,3 +84,5 @@ cd paperclip/factory && python3 -m unittest discover -p 'test_*.py'   # factory 
 ```
 
 The unit tests need Pillow, and the gateway tests also need the `tokenizers` package; the factory tests need Pillow. `verify_*` scripts call the public API with test-purpose requests and write evidence under `results/`; read a script's docstring before running it against production, because the deploy scripts are single use or retired (see [docs/OPERATIONS.md](docs/OPERATIONS.md#known-limitations)).
+
+[Project board review and manual movement journal](docs/PROJECT_BOARD_MOVEMENT_LOG.md).
