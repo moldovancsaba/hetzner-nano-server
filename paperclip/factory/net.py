@@ -81,11 +81,12 @@ class PageParser(HTMLParser):
   return '\n'.join(dict.fromkeys(line for line in lines if line)),re.sub(r'\s+',' ',''.join(self.title)).strip()
 
 class PublicWeb:
- def __init__(self):self.robots={}
+ def __init__(self,allowed_hosts=None):self.robots={};self.allowed_hosts=allowed_hosts
  def raw(self,url,robots=False):
   url=canonical_url(url)
   for hop in range(5):
    parsed=urllib.parse.urlsplit(url);port=443 if parsed.scheme=='https' else 80
+   if self.allowed_hosts is not None and parsed.hostname not in self.allowed_hosts:raise FetchError('Source redirected outside the permitted venue host')
    if robots:self.check_robots(url)
    addresses=public_addresses(parsed.hostname,port);error=None
    for address in addresses[:2]:

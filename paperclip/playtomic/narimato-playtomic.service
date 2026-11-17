@@ -1,0 +1,21 @@
+[Unit]
+Description=Paperclip research stage of the shared Playtomic venue job
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=narimato-playtomic
+Group=narimato-playtomic
+StateDirectory=narimato-playtomic
+StateDirectoryMode=0700
+WorkingDirectory=/opt/narimato-playtomic
+ExecStart=/usr/bin/python3 /opt/narimato-playtomic/playtomic_work.py work
+TimeoutStartSec=100
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+MemoryMax=128M
+TasksMax=16

@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+[ "${SSH_ORIGINAL_COMMAND:-}" = exchange ]
+cd /opt/narimato-playtomic
+exec /usr/sbin/runuser -u narimato-playtomic -- /usr/bin/python3 /opt/narimato-playtomic/playtomic_work.py exchange
