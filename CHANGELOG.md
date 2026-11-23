@@ -6,6 +6,16 @@ Covers history up to `67a9f91`. `python3 scripts/check_changelog.py` lists any l
 
 Sections used: **Added** (new capability), **Changed** (behaviour, policy or defaults), **Fixed** (a defect corrected), **Security**, **Operations** (deployment, hosts, retention), **Documentation**.
 
+## 2026-11-23
+
+### Fixed
+
+- The Paperclip research stage of the shared Playtomic venue job (`narimato-playtomic.service`) crashed on about half of its runs since 2026-11-22: a page with a bare `<meta property>`, `<meta name>` or `<script type>` attribute reached `paperclip/factory/net.py` as an empty value and stopped the whole page read with an `AttributeError`. The page reader now treats an empty attribute as empty text. Unit tests: `tests/test_factory_net_parser.py`.
+
+### Operations
+
+- Installed the fixed `net.py` at `/opt/narimato-playtomic` on the Paperclip host with the owner's approval (the previous file is kept in `/root/backups`). The main factory's own copy of `net.py` still has the old line and is not changed here.
+
 ## 2026-11-12
 
 ### Added

@@ -44,19 +44,19 @@ class PageParser(HTMLParser):
  def __init__(self):super().__init__(convert_charrefs=True);self.parts=[];self.title=[];self.skip=0;self.in_title=False;self.images=[];self.links=[];self.structured=[];self.metadata={};self.ld=None
  def handle_starttag(self,tag,attrs):
   data=dict(attrs)
-  if tag=='script' and data.get('type','').lower()=='application/ld+json':self.ld=[]
-  if tag=='meta' and data.get('property','').lower() in {'og:site_name','og:url','og:title'}:self.metadata[data['property'].lower()]=str(data.get('content',''))[:300]
+  if tag=='script' and (data.get('type') or '').lower()=='application/ld+json':self.ld=[]
+  if tag=='meta' and (data.get('property') or '').lower() in {'og:site_name','og:url','og:title'}:self.metadata[data['property'].lower()]=str(data.get('content') or '')[:300]
   if tag in {'script','style','svg','noscript'}:self.skip+=1
   if tag=='title':self.in_title=True
   if not self.skip:
    data=dict(attrs)
    if tag=='a' and data.get('href') and len(self.links)<250:self.links.append(data['href'])
    if tag=='img' and (data.get('src') or data.get('data-src')) and len(self.images)<80:self.images.append(data.get('src') or data['data-src'])
-   if tag=='meta' and data.get('property','').lower() in {'og:image','twitter:image'} and data.get('content'):self.images.insert(0,data['content'])
+   if tag=='meta' and (data.get('property') or '').lower() in {'og:image','twitter:image'} and data.get('content'):self.images.insert(0,data['content'])
   if tag in {'p','div','li','br','h1','h2','h3','section','footer','tr','td'}:self.parts.append('\n')
   if tag=='meta':
    attrs=dict(attrs)
-   if attrs.get('name','').lower()=='description' and attrs.get('content'):self.parts.append(attrs['content']+'\n')
+   if (attrs.get('name') or '').lower()=='description' and attrs.get('content'):self.parts.append(attrs['content']+'\n')
  def handle_endtag(self,tag):
   if tag=='script' and self.ld is not None:
    try:
