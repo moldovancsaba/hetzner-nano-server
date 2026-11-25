@@ -35,3 +35,16 @@ with tempfile.TemporaryDirectory() as directory:
         web.assert_not_called()
 
 print("Shared Playtomic queue: pending to ready, durable results, idempotency and lease recovery passed")
+
+from types import SimpleNamespace
+import json
+with patch.object(job, "PublicWeb") as web:
+    web.return_value.page.return_value = {"url": "https://club.org", "sha256": "a" * 64,
+        "text": "Example Padel 27 Example Street info@club.org +36 1 234 5678"}
+    result = job.research({"evidence": json.dumps(collected["evidence"])}, [])
+    assert result["official"] == "name-and-street-corroborated"
+    assert result["field_candidates"]["emails"] == ["info@club.org"]
+    assert result["write_authority"] == "none"
+    assert "description" in result["requested_checks"]
+    assert job.research({"evidence": json.dumps(collected["evidence"])}, [url])["official"] == "not-checked"
+print("Research returns source-grounded field candidates without destination write authority")

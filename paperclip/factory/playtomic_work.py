@@ -125,6 +125,14 @@ def research(row, matches):
     matched = len(name) >= 5 and len(street) >= 8 and name in text and street in text
     result.update(official="name-and-street-corroborated" if matched else "identity-unconfirmed",
                   official_url=page["url"], official_sha256=page["sha256"])
+    if matched:
+        result["research_version"] = 2
+        result["field_candidates"] = {
+            "emails": sorted(set(re.findall(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", page["text"])))[:4],
+            "phones": sorted(set(re.findall(r"\+\d[\d ().-]{6,22}\d", page["text"])))[:4],
+        }
+        result["requested_checks"] = ["contact", "description", "price", "opening-hours"]
+        result["write_authority"] = "none"
     return result
 
 
