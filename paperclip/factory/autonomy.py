@@ -1,9 +1,9 @@
 """Scheduled company recovery: durable handoffs, bounded successors, no write replay."""
 import json,time
 import catalog,company_ops,publishing
-READ_ROLES={'source_research':'research','source_quality':'quality','verify_catalog':'support','engine_candidate':'support'}
+READ_ROLES={'source_research':'research','source_quality':'quality','verify_catalog':'support','engine_candidate':'support','autonomous_coordination':'support'}
 # A released parser contract may earn one recheck per lineage, never one per tick.
-CONTRACTS={'source_research':('literal-identity-v1',('no source-supported fields','no source-backed draft')),'engine_candidate':('venue-links-v2',('does not uniquely establish',))}
+CONTRACTS={'source_research':('literal-identity-v2',('no source-supported fields','no source-backed draft','model output was incomplete')),'engine_candidate':('venue-links-v2',('does not uniquely establish',))}
 TERMINAL_RUNS={'failed','cancelled','timed_out','succeeded'}
 
 def initialize(database):
@@ -26,7 +26,7 @@ def snapshot(issue):return publishing.sha({'description':issue.get('description'
 def eligible(issue,config):
  kind=catalog.field(issue,'Factory workflow');brand=config.get('projects',{}).get(issue.get('projectId'))
  return (issue.get('companyId')==config['company_id'] and issue.get('status')=='blocked' and not issue.get('title','').startswith('[Factory test]')
-  and ((brand=='ClassScout' and kind in {'source_research','source_quality','verify_catalog'}) or (brand in {'Racket Land','Sportolok'} and kind=='engine_candidate')))
+  and ((brand=='ClassScout' and kind in {'source_research','source_quality','verify_catalog'}) or (brand in {'Racket Land','Sportolok'} and kind=='engine_candidate') or (brand=='Factory Operations' and kind=='autonomous_coordination')))
 
 def stopped(issue,board,database):
  """A reported blocker alone never proves the provider is stopped."""

@@ -18,6 +18,20 @@ class LiteralFallbackTests(unittest.TestCase):
  def test_empty_model_facts_can_use_literal_identity(self):
   p={'url':'https://examplecenter.org/','title':'Example Center','text':'Example Center welcomes children at 12 Main Street.'};model=Mock();model.call.return_value=({'facts':[]},{'usage':{}})
   facts,rejected,usage=worker.extract(p,model,'run',0);self.assertEqual({x['field'] for x in facts},{'name','address'})
+ def test_truncated_model_can_use_only_independently_validated_literal_facts(self):
+  p={'url':'https://examplecenter.org/','title':'Example Center','text':'Example Center welcomes children at 12 Main Street.'};model=Mock();model.call.side_effect=worker.IncompleteOutput('truncated')
+  facts,rejected,usage=worker.extract(p,model,'run',0)
+  self.assertEqual({x['field'] for x in facts},{'name','address'});self.assertEqual(usage['model_status'],'output_truncated');self.assertIn('literal evidence only',rejected[0])
+ def test_truncation_does_not_infer_identity_from_an_unrelated_domain(self):
+  p={'url':'https://register.example.org/','title':'Basketball classes across every branch','text':'Choose one of many YMCA branches. 12 Main Street and 25 Other Avenue.'};model=Mock();model.call.side_effect=worker.IncompleteOutput('truncated')
+  self.assertEqual(worker.extract(p,model,'run',0)[0],[])
+ def test_model_outage_is_not_relabelled_as_literal_success(self):
+  model=Mock();model.call.side_effect=RuntimeError('Local inference failed: unavailable')
+  with self.assertRaises(RuntimeError):worker.extract({'title':'','text':'','url':'https://example.org'},model,'run',0)
+ def test_property_offer_cannot_establish_a_venue_identity(self):
+  self.assertTrue(venue_identity.property_advertisement('https://otthonterkep.hu/xxii-ker/kiado+lakas'))
+  self.assertFalse(venue_identity.property_advertisement('https://club.hu/palyaberles'))
+  self.assertEqual(venue_identity.identities({'url':'https://otthonterkep.hu/xxii-ker/kiado+lakas'},{'kind':'countries','countries':['HU']}),[])
  def test_specific_shop_venue_page_is_eligible_for_branch_check(self):
   web=Mock();web.page.return_value={'url':'https://examplepadel.com/pages/venues','links':['/collections/rackets','/pages/lourensford-padel-pickleball-club-cpt','/account','/clubs'],'sha256':'hash'}
   links,_=venue_identity.branch_links('https://examplepadel.com/pages/venues',web);self.assertEqual(len(links),2);self.assertNotIn('https://examplepadel.com/collections/rackets',links)

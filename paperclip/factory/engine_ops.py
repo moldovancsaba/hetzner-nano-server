@@ -127,6 +127,7 @@ def maintain(issue,board,config,web,database,execution,client=None):
   result={'card_id':card['id'],'status':'source_unavailable'}
   try:
    if not url or not name:raise ValueError('No exact stored source/name in the bounded catalog slice')
+   if venue_identity.property_advertisement(url):raise ValueError('Property advertisement source is not venue evidence')
    page=web.page(url)
    if evidence.host(page['url'])!=evidence.host(url):raise ValueError('Recorded source redirected to another organization host')
    if publishing.norm(name) not in publishing.norm(page['text']):raise ValueError('Stored source no longer names the venue')

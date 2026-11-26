@@ -19,6 +19,9 @@ AFRICA=set('DZ AO BJ BW BF BI CV CM CF TD KM CG CD DJ EG GQ ER SZ ET GA GM GH GN
 COUNTRIES={'south africa':'ZA','afrique du sud':'ZA','africa do sul':'ZA','egypt':'EG','morocco':'MA','maroc':'MA','kenya':'KE','nigeria':'NG','tunisia':'TN','zambia':'ZM','seychelles':'SC','mauritius':'MU','hungary':'HU','magyarorszag':'HU','romania':'RO','szerbia':'RS','serbia':'RS','szlovakia':'SK','slovakia':'SK','ukrajna':'UA','ukraine':'UA','horvatorszag':'HR','croatia':'HR','szlovenia':'SI','slovenia':'SI','ausztria':'AT','austria':'AT'}
 def fold(v):return ''.join(c for c in unicodedata.normalize('NFKD',str(v)).casefold() if not unicodedata.combining(c))
 def key(v):return re.sub(r'[^a-z0-9]','',fold(v))
+def property_advertisement(url):
+ path=fold(urllib.parse.unquote(urllib.parse.urlsplit(url).path).replace('+',' '))
+ return bool(re.search(r'\b(?:kiado|elado)\s+(?:lakas|haz|ingatlan|alberlet)\b|\b(?:apartment|house|property)\s+(?:for.sale|for.rent)\b',path))
 def country_code(v):
  if isinstance(v,dict):v=v.get('name') or v.get('@id') or ''
  value=fold(v).strip()
@@ -69,6 +72,7 @@ def page_city(text,street):
  city=next(iter(found)) if len(found)==1 else None
  return None if city and racket_policy.countries().get(re.sub(r'[^a-z0-9]+',' ',fold(city).replace('’','').replace("'",'')).strip()) else city
 def identities(page,scope):
+ if property_advertisement(page['url']):return []
  if not provider_host(evidence.host(page['url'])):return []
  found=[]
  for obj in page.get('structured',[]):

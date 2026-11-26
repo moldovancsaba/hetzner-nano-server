@@ -4,6 +4,13 @@ Nineteen native routines are configured in [Paperclip](https://paperclip.haho.ai
 
 ## Schedules
 
+Source extraction discards truncated model text and may retain independently validated literal
+identity facts from the fetched page. Field and quote limits bound the response; source ambiguity
+does not become an inferred branch. Company coordination permits a stopped read-only coordinator
+to receive a bounded continuation under the existing protected-packet and lineage checks.
+Housing sale/rental URLs cannot establish venue identity or receive governed factory publication.
+These checks do not change routine schedules or the shared Playtomic collection frequency.
+
 All times use Europe/Budapest, including daylight saving changes. The values below are the production (growth mode) cadences from `workflows.json`; `workflows_setup.py` falls back to daily 08:00, daily 08:45 and Monday 08:30 for the first three when growth mode is off.
 
 | Work | Schedule | Employee | Output |

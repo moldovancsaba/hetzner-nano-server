@@ -73,6 +73,14 @@ class AutonomyTests(unittest.TestCase):
   self.issues['source']['description']='Factory workflow: source_quality';self.issues['source']['executionBlocker']={'runId':'native','runStatus':'failed','cause':'legacy_execution_requires_reconciliation'}
   with worker.database() as db:db.execute("UPDATE runs SET status='failed',error='Process exited before completing'")
   self.assertEqual(len(self.plan()['planned']),1)
+ def test_stopped_coordinator_can_continue_without_replaying_business_writes(self):
+  self.issues['source'].update(projectId='ops',description='Factory workflow: autonomous_coordination',executionBlocker={'runId':'native','runStatus':'failed','cause':'legacy_execution_requires_reconciliation'})
+  with worker.database() as db:db.execute("UPDATE runs SET status='failed',error='Issue run ownership conflict'")
+  self.assertEqual(len(self.plan()['planned']),1)
+ def test_active_coordinator_cannot_be_recovered(self):
+  self.issues['source'].update(projectId='ops',description='Factory workflow: autonomous_coordination',executionBlocker={'runId':'native','runStatus':'failed'})
+  with worker.database() as db:db.execute("UPDATE runs SET status='running'")
+  self.assertEqual(self.plan()['planned'],[])
  def test_three_successors_is_a_lineage_cap(self):
   for n in range(3):
    with worker.database() as db:db.execute('INSERT INTO autonomous_recovery VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',(str(n),'source','old'+str(n),'c','i','{}','handed_off',None,0,0,0,None))

@@ -6,6 +6,18 @@ Covers history up to `67a9f91`. `python3 scripts/check_changelog.py` lists any l
 
 Sections used: **Added** (new capability), **Changed** (behaviour, policy or defaults), **Fixed** (a defect corrected), **Security**, **Operations** (deployment, hosts, retention), **Documentation**.
 
+## 2026-11-26
+
+### Fixed
+
+- Source extraction bounds quoted model fields and can recover independently validated literal facts after truncated output. Truncated model text is discarded, and completed gateway jobs are released. Ordinary model outages remain dependency failures.
+- Read-only company coordination can receive a bounded successor after a verified stopped execution. Protected packets, active runs and existing lineage limits still prevent replay.
+- Property sale/rental advertisements cannot establish venue identities or receive governed automatic publication through the factory.
+
+### Operations
+
+- Factory replacement requires an idle listener and no active factory execution. Stage files and preserve the previous code before replacing them; thaw a frozen service before using systemd restart. Reconcile persisted completed results through the issue API rather than rerunning their effects.
+
 ## 2026-11-23
 
 ### Fixed
