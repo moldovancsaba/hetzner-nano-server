@@ -217,7 +217,8 @@ def quality(issue,brand):
   if len(pages)>=4 or urllib.parse.urlsplit(url).hostname.removeprefix('www.')!=source_host:continue
   page=WEB.page(url)
   if urllib.parse.urlsplit(page['url']).hostname.removeprefix('www.')==source_host:pages[url]=page
- page=pages[entity['source_url']]
+ page=pages.get(entity['source_url'])
+ if page is None:raise ValueError('Official source redirected outside its verified host; identity is not checked')
  for fact in rows:
   current=normalized(pages.get(fact['url'],{}).get('text',''))
   if current and normalized(fact['quote']) in current and normalized(fact['value']) in normalized(fact['quote']):verified.append(fact['field'])

@@ -9,8 +9,8 @@ import test_publishing
 
 class AutomaticTests(unittest.TestCase):
  def setUp(self):
-  self.settings=patch.object(q,'runtime_settings',return_value={'version':'test','settings':{}});self.settings.start();self.helper=test_operations.OperationalTests();self.helper.setUp();self.config={'company_id':'company','projects':{'project':'ClassScout'},'automatic_quality_gate':{'enabled':True,'daily_write_limit':10}}
- def tearDown(self):self.helper.tearDown();self.settings.stop()
+  self.settings=patch.object(q,'runtime_settings',return_value={'version':'test','settings':{}});self.settings.start();self.helper=test_operations.OperationalTests();self.helper.setUp();self.jev=patch('jev_workflow.CONFIG',worker.STATE/'test-jev.json');self.jev.start();self.config={'company_id':'company','projects':{'project':'ClassScout'},'automatic_quality_gate':{'enabled':True,'daily_write_limit':10}}
+ def tearDown(self):self.jev.stop();self.helper.tearDown();self.settings.stop()
  def scenario(self):
   s=self.helper.scenario();s[2].page.return_value['fetched_at']=time.time();return s
  def run_refresh(self,s):return refresh.run(s[0],s[1],self.config,s[2],worker.database,{'agent_id':'publisher','run_id':'run'},s[3],s[4])

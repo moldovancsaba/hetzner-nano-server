@@ -94,9 +94,13 @@ def run(issue,board,config,web,database,execution,client=None,writer=None):
  if not urls:raise ValueError('Program source requires an official HTTPS URL')
  pages=evidence.crawl(urls[0],web,extra=urls[1:],maximum=4,purpose='program')
  if not pages:
+  import delivery_progress
+  delivery_progress.program_result(database,row,'source_unavailable')
   catalog.save_report(database,issue,'program_update',{'provider_id':id,'pages_checked':[],'existing_programs':len(row.get('recurringPrograms') or []),'changed_programs':[],'outcome':'source_unavailable'})
   return {'stage':'program_source_unavailable','entities':[],'final_status':'done','automatic_progress':True,'markdown':'No readable official program source was available. No change was verified or sent. The bounded program queue can check this provider again after its daily cooldown.'}
  patch,proof=proposed(row,pages)
+ import delivery_progress
+ delivery_progress.program_result(database,row,'change_proposed' if patch else 'no_supported_change')
  catalog.save_report(database,issue,'program_update',{'provider_id':id,'pages_checked':[p['url'] for p in pages],'existing_programs':len(row.get('recurringPrograms') or []),'changed_programs':[p['program_id'] for p in proof],'outcome':'change_proposed' if patch else 'no_supported_change'})
  if not patch:return {'stage':'program_no_change','entities':[],'final_status':'done','automatic_progress':True,'markdown':'Program source checked. No unambiguous, supported change was found. Existing programs and unknown values were preserved.'}
  body={'resource':'provider','action':'patch','id':id,'patch':patch};ph=publishing.sha({'body':body,'proof':proof,'baseline':row});baseline=publishing.sha(row)

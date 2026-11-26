@@ -1,0 +1,37 @@
+import json,unittest,tempfile,pathlib,time
+from unittest.mock import patch,Mock
+import worker,delivery_progress as d,pipeline
+
+class ProgressTests(unittest.TestCase):
+ def setUp(self):
+  self.tmp=tempfile.TemporaryDirectory();self.patch=patch.object(worker,'STATE',pathlib.Path(self.tmp.name));self.patch.start();worker.initialize();d.initialize(worker.database)
+ def tearDown(self):self.patch.stop();self.tmp.cleanup()
+ def test_exact_facts_hold_replay_but_changed_facts_reopen(self):
+  row={'id':'venue','name':'Club','source_url':'https://club.example','updated_at':'now'}
+  d.record(worker.database,row,[],'native-task','done')
+  self.assertTrue(d.current(worker.database,row))
+  self.assertTrue(d.current(worker.database,{**row,'updated_at':'later'}))
+  self.assertFalse(d.current(worker.database,{**row,'name':'Other'}))
+ def test_program_backoff_is_revision_bound(self):
+  row={'id':'venue','website':'https://venue.example','recurringPrograms':[{'id':'p'}]}
+  self.assertTrue(d.program_due(worker.database,row));d.program_result(worker.database,row,'no_supported_change')
+  self.assertFalse(d.program_due(worker.database,row))
+  self.assertTrue(d.program_due(worker.database,{**row,'recurringPrograms':[{'id':'new'}]}))
+ def test_terminal_search_reconciles_without_replay(self):
+  import search_workflow
+  search_workflow.initialize(worker.database)
+  with worker.database() as db:
+   db.execute("INSERT INTO search_jobs(issue_id,status,updated_at) VALUES('old','queued',0)")
+  board=Mock();board.call.return_value={'id':'old','status':'done','companyId':'company'}
+  result=d.search_recovery(board,{'company_id':'company'},worker.database)
+  self.assertEqual(result[0]['state'],'native-terminal');self.assertEqual(board.call.call_count,1)
+ def test_unstarted_search_wake_retains_policy_and_is_bounded(self):
+  import search_workflow
+  search_workflow.initialize(worker.database)
+  with worker.database() as db:db.execute("INSERT INTO search_jobs(issue_id,status,updated_at) VALUES('old','queued',0)")
+  issue={'id':'old','status':'todo','companyId':'company','assigneeAgentId':'search','executionPolicy':{'custom':'preserve'}}
+  board=Mock();board.call.return_value=issue;config={'company_id':'company','agents':{'search':{'role':'search'}}}
+  self.assertEqual(d.search_recovery(board,config,worker.database)[0]['state'],'wake-requested')
+  self.assertEqual(board.call.call_args.args[1]['executionPolicy']['custom'],'preserve')
+  board.reset_mock();self.assertEqual(d.search_recovery(board,config,worker.database),[]);self.assertEqual(board.call.call_count,1)
+if __name__=='__main__':unittest.main()

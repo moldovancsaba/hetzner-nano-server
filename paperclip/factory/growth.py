@@ -16,7 +16,10 @@ def initialize(database):
 
 def run(issue,board,config,web,database,execution,budget=None):
  if not config.get('growth_mode',{}).get('enabled'):raise ValueError('Production growth mode is disabled')
- initialize(database);search_workflow.initialize(database);budget=budget or Budget(database);status=budget.status();backlog=search_workflow.research_backlog(board,config,database);reason=None
+ initialize(database);search_workflow.initialize(database)
+ import delivery_progress
+ recovered=delivery_progress.search_recovery(board,config,database)
+ budget=budget or Budget(database);status=budget.status();backlog=search_workflow.research_backlog(board,config,database);reason=None
  with database() as db:pending=db.execute("SELECT count(*) FROM search_jobs WHERE status IN ('queued','running','delivery_pending')").fetchone()[0]
  if backlog>=10:reason='Production research queue is full; discovery waits for work to drain.'
  elif pending>=2:reason='Existing search intents have priority; no extra search task was created.'
@@ -36,7 +39,7 @@ def run(issue,board,config,web,database,execution,budget=None):
    target=board.call('/companies/'+config['company_id']+'/issues',{'idempotencyKey':'growth-'+str(week)+'-'+search_workflow.fingerprint(item['query']),'projectId':issue['projectId'],'parentId':issue['id'],'title':'Discover '+item['activity']+' '+item['format'].lower()+' in '+item['borough'],'description':description,'status':'todo','assigneeAgentId':agent,'reviewPolicy':'anyone'})
    with database() as db:db.execute('UPDATE growth_cursor SET position=? WHERE id=1',((index+1)%len(choices),))
   else:reason='All campaign intents were covered in the seven-day deduplication window.'
- report={'production_research_backlog':backlog,'pending_search_jobs':pending,'created_task':target.get('identifier') if target else None,'reason':reason,'budget':status};catalog.save_report(database,issue,'growth_dispatch',report)
+ report={'search_queue_recovery':recovered,'production_research_backlog':backlog,'pending_search_jobs':pending,'created_task':target.get('identifier') if target else None,'reason':reason,'budget':status};catalog.save_report(database,issue,'growth_dispatch',report)
  return {'stage':'growth_dispatched','entities':[],'markdown':'## Production discovery\n\n'+('Queued '+target['identifier']+'.' if target else reason)+'\n\nBrave remains limited to one request per shared 30-minute slot, 48/day and 1,800 per provider allowance period. Only independently fetched source evidence may advance.','final_status':'done','automatic_progress':True,'report':report}
 
 def locations():

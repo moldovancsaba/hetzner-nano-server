@@ -1,6 +1,6 @@
 """Idempotent source-to-quality-to-publication handoffs with explicit editorial scope."""
 import json,re,time
-import candidates,catalog,publishing,quality_gate
+import candidates,catalog,publishing,quality_gate,delivery_progress
 
 def initialize(database):
  with database() as db:db.execute('CREATE TABLE IF NOT EXISTS pipeline_links(link_key TEXT PRIMARY KEY,kind TEXT,source_issue TEXT,target_issue TEXT,target_identifier TEXT,created_at REAL)')
@@ -45,7 +45,10 @@ def advance(issue,entity,board,config,database,web=None,role='publication'):
   issue={**issue,'description':(issue.get('description') or '')+'\n'+'\n'.join(k+': '+v for k,v in brief.items())};editorial=metadata(issue);provider=catalog.field(issue,'Catalog provider')
  kind='refresh_provider' if provider else 'prepare_listing';key='advance-'+publishing.sha({'kind':kind,'entity':entity,'metadata':editorial,'facts':facts,'verified_at':row['updated_at']})
  with database() as db:old=db.execute('SELECT target_issue,target_identifier FROM pipeline_links WHERE link_key=?',(key,)).fetchone()
- if old:return {'id':old[0],'identifier':old[1]}
+ if old:
+  target=board.call('/issues/'+old[0])
+  delivery_progress.record(database,row,facts,old[0],target['status'])
+  return {'id':old[0],'identifier':old[1],'already_linked':True}
  if provider:catalog.clean_id(provider)
  import growth
  note=None if provider else growth.brief_note(database,entity)
@@ -77,6 +80,7 @@ def advance(issue,entity,board,config,database,web=None,role='publication'):
  publisher=next(k for k,v in config['agents'].items() if v['role']=='publication')
  child=board.call('/companies/'+config['company_id']+'/issues',{'idempotencyKey':key,'title':prefix(issue)+('Review contact refresh: ' if provider else 'Prepare listing: ')+row['name'][:125],'projectId':issue['projectId'],'parentId':issue['id'],'description':description,'status':'todo','assigneeAgentId':publisher,'reviewPolicy':'human_only'})
  with database() as db:db.execute('INSERT OR IGNORE INTO pipeline_links VALUES(?,?,?,?,?,?)',(key,kind,issue['id'],child['id'],child['identifier'],time.time()))
+ delivery_progress.record(database,row,facts,child['id'],child.get('status','todo'))
  return child
 
 def after_quality(issue,result,board,config,database,web=None):
@@ -90,8 +94,18 @@ def after_quality(issue,result,board,config,database,web=None):
 def run_queue(issue,board,config,web,database,execution):
  import growth
  initialize(database)
+ delivery_progress.reconcile(board,config,database)
  # The five candidates touched longest ago, stamped now: whatever happens to them below, they go to the back of the line.
- with database() as db:entities=candidates.take(db,'ready_for_human_review',5)
+ entities=[];seen=set()
+ for _ in range(20):
+  with database() as db:pool=candidates.take(db,'ready_for_human_review',5)
+  fresh=[row for row in pool if row['id'] not in seen]
+  if not fresh:break
+  for row in fresh:
+   seen.add(row['id'])
+   if not delivery_progress.current(database,row):entities.append(row)
+   if len(entities)>=5:break
+  if len(entities)>=5 or len(pool)<5:break
  advanced=[];gaps=[]
  for row in entities[:5]:
   source=board.call('/issues/'+row['issue_id'])
@@ -99,7 +113,8 @@ def run_queue(issue,board,config,web,database,execution):
   if source['companyId']!=config['company_id'] or source.get('projectId')!=issue['projectId']:continue
   try:
    target=advance(source,row['id'],board,config,database,web)
-   if target:advanced.append(target['identifier'])
+   if target and not target.get('already_linked'):advanced.append(target['identifier'])
+   elif target:continue
    else:
     import evidence
     followup=evidence.queue_focused_research(source,row['id'],board,config,database) if config.get('reliability_enabled') else None

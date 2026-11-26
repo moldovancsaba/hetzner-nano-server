@@ -27,6 +27,9 @@ def program_queue(issue,board,config,web,database,execution,client=None):
    if target.get('status') not in {'done','cancelled'}:continue
   try:
    row=client.existing_provider(id)
+   import delivery_progress
+   if row and not delivery_progress.program_due(database,row):
+    checks.append({'provider_id':id,'status':'unchanged-program-backoff'});continue
    reason='eligible'
    if not row:reason='provider_missing'
    elif row.get('ownerSub') or row.get('ownerManaged') or row.get('ownerManagedAt') or row.get('claimStatus') in {'claimed','claim_pending'}:reason='owner_managed'
