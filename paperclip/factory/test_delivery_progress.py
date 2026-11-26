@@ -12,6 +12,7 @@ class ProgressTests(unittest.TestCase):
   self.assertTrue(d.current(worker.database,row))
   self.assertTrue(d.current(worker.database,{**row,'updated_at':'later'}))
   self.assertFalse(d.current(worker.database,{**row,'name':'Other'}))
+  self.assertEqual(d.revision(row,[('name','Club','Club tennis','old-page-hash')]),d.revision(row,[('name','Club','Club tennis','new-page-hash')]))
  def test_program_backoff_is_revision_bound(self):
   row={'id':'venue','website':'https://venue.example','recurringPrograms':[{'id':'p'}]}
   self.assertTrue(d.program_due(worker.database,row));d.program_result(worker.database,row,'no_supported_change')

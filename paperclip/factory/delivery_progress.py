@@ -11,7 +11,7 @@ def initialize(database):
 
 
 def revision(row,facts):
- return publishing.sha({'source':row['source_url'],'name':row['name'],'facts':facts})
+ return publishing.sha({'source':row['source_url'],'name':row['name'],'facts':sorted(set(tuple(f[:3]) for f in facts))})
 
 
 def record(database,row,facts,target,status):
@@ -32,7 +32,12 @@ def current(database,row):
  with database() as db:
   old=db.execute('SELECT * FROM delivery_progress WHERE entity_id=?',(row['id'],)).fetchone()
   facts=[tuple(r) for r in db.execute('SELECT field,value,quote,source_id FROM facts WHERE entity_id=? ORDER BY field',(row['id'],))]
- return bool(old and old['revision']==revision(row,facts))
+ if not old:return False
+ semantic=revision(row,facts)
+ legacy=publishing.sha({'source':row['source_url'],'name':row['name'],'facts':facts})
+ if old['revision']==legacy and old['revision']!=semantic:
+  with database() as db:db.execute('UPDATE delivery_progress SET revision=? WHERE entity_id=? AND revision=?',(semantic,row['id'],legacy))
+ return old['revision'] in {semantic,legacy}
 
 
 def program_baseline(row):
