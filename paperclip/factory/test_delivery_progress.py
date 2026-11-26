@@ -43,4 +43,12 @@ class ProgressTests(unittest.TestCase):
   board=Mock();board.call.return_value=target
   result=pipeline.advance({'id':'source','description':'','projectId':'project'},'venue',board,{'company_id':'company'},worker.database)
   self.assertTrue(result['already_linked']);board.call.assert_called_once_with('/issues/native-task')
+ def test_historical_links_only_affect_priority(self):
+  pipeline.initialize(worker.database)
+  with worker.database() as db:
+   db.execute('INSERT INTO runs(id,issue_id,status,result) VALUES(?,?,?,?)',('run','research','completed',json.dumps({'entities':['venue']})))
+   db.execute('INSERT INTO pipeline_links VALUES(?,?,?,?,?,?)',('key','prepare_listing','research','target','NAR-1',time.time()))
+  d.remember_linked_entities(worker.database)
+  with worker.database() as db:self.assertEqual(db.execute('SELECT entity_id FROM delivery_known_links').fetchone()[0],'venue')
+  self.assertFalse(d.current(worker.database,{'id':'venue','name':'Club','source_url':'https://club.example'}))
 if __name__=='__main__':unittest.main()

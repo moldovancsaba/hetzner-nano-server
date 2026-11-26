@@ -103,16 +103,21 @@ def run_queue(issue,board,config,web,database,execution):
  initialize(database)
  delivery_progress.reconcile(board,config,database)
  # The five candidates touched longest ago, stamped now: whatever happens to them below, they go to the back of the line.
+ delivery_progress.remember_linked_entities(database)
+ with database() as db:priority=candidates.take(db,'ready_for_human_review',4,where='AND e.id NOT IN (SELECT entity_id FROM delivery_known_links)')
  entities=[];seen=set()
+ for row in priority:
+  seen.add(row['id'])
+  if not delivery_progress.current(database,row):entities.append(row)
  for _ in range(20):
-  with database() as db:pool=candidates.take(db,'ready_for_human_review',5)
+  if len(entities)>=5:break
+  with database() as db:pool=candidates.take(db,'ready_for_human_review',5-len(entities))
   fresh=[row for row in pool if row['id'] not in seen]
   if not fresh:break
   for row in fresh:
    seen.add(row['id'])
    if not delivery_progress.current(database,row):entities.append(row)
    if len(entities)>=5:break
-  if len(entities)>=5 or len(pool)<5:break
  advanced=[];gaps=[]
  for row in entities[:5]:
   source=board.call('/issues/'+row['issue_id'])

@@ -40,6 +40,16 @@ def current(database,row):
  return old['revision'] in {semantic,legacy}
 
 
+
+def remember_linked_entities(database):
+ """Known handoffs affect priority, never completion or write eligibility."""
+ with database() as db:
+  db.execute('CREATE TABLE IF NOT EXISTS delivery_known_links(entity_id TEXT PRIMARY KEY)')
+  db.execute("""INSERT OR IGNORE INTO delivery_known_links(entity_id)
+   SELECT DISTINCT j.value FROM pipeline_links p JOIN runs r ON r.issue_id=p.source_issue
+   JOIN json_each(CASE WHEN json_valid(r.result) THEN r.result ELSE '{}' END,'$.entities') j
+   WHERE p.kind IN ('prepare_listing','refresh_provider','existing_publication') AND j.type='text'""")
+
 def program_baseline(row):
  return publishing.sha({k:row.get(k) for k in ('id','website','recurringPrograms','ownerManagedAt','claimStatus')})
 
