@@ -34,4 +34,12 @@ class ProgressTests(unittest.TestCase):
   self.assertEqual(d.search_recovery(board,config,worker.database)[0]['state'],'wake-requested')
   self.assertEqual(board.call.call_args.args[1]['executionPolicy']['custom'],'preserve')
   board.reset_mock();self.assertEqual(d.search_recovery(board,config,worker.database),[]);self.assertEqual(board.call.call_count,1)
+ def test_quality_recheck_reuses_same_fact_revision_without_new_handoff(self):
+  row={'id':'venue','name':'Club','source_url':'https://club.example','updated_at':'now'}
+  with worker.database() as db:db.execute('INSERT INTO entities VALUES(?,?,?,?,?,?,?)',('venue','ClassScout',row['source_url'],'Club','ready_for_human_review','research','now'))
+  d.record(worker.database,row,[],'native-task','done')
+  target={'id':'native-task','identifier':'NAR-1','companyId':'company','projectId':'project','status':'done'}
+  board=Mock();board.call.return_value=target
+  result=pipeline.advance({'id':'source','description':'','projectId':'project'},'venue',board,{'company_id':'company'},worker.database)
+  self.assertTrue(result['already_linked']);board.call.assert_called_once_with('/issues/native-task')
 if __name__=='__main__':unittest.main()

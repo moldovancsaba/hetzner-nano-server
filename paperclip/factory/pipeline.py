@@ -35,6 +35,13 @@ def advance(issue,entity,board,config,database,web=None,role='publication'):
   row=db.execute('SELECT * FROM entities WHERE id=?',(entity,)).fetchone()
   if not row or row['brand']!='ClassScout' or row['status']!='ready_for_human_review':return None
   facts=[tuple(r) for r in db.execute('SELECT field,value,quote,source_id FROM facts WHERE entity_id=? ORDER BY field',(entity,))]
+ delivery_progress.initialize(database)
+ if delivery_progress.current(database,row):
+  with database() as db:progress=db.execute('SELECT target_issue FROM delivery_progress WHERE entity_id=?',(entity,)).fetchone()
+  target=board.call('/issues/'+progress['target_issue'])
+  if target.get('companyId')!=config['company_id'] or target.get('projectId')!=issue['projectId']:raise ValueError('Linked native task scope changed; recovery held')
+  delivery_progress.record(database,row,facts,target['id'],target['status'])
+  return {**target,'already_linked':True}
  if not provider and not all(catalog.field(issue,k) for k in ['Publication name','Borough','Neighborhood','Format','Activity']):
   if not config.get('growth_mode',{}).get('enabled'):return None
   import growth
