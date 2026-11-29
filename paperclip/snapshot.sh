@@ -55,4 +55,9 @@ done
 # One completed SQL recovery point plus persistent files and credentials; hourly history stays separate.
 python3 /opt/narimato-paperclip/archive_snapshot.py --output "$bundle" --since "$backup_started" opt/narimato-paperclip/.env opt/narimato-paperclip/compose.yaml opt/narimato-paperclip/local-ai.json opt/narimato-paperclip/access opt/narimato-paperclip/data etc/paperclip-access.env etc/paperclip-local-ai.env etc/caddy/Caddyfile etc/systemd/system/paperclip-access.service "$@"
 chmod 600 "$bundle"
+# The bundle holds the factory snapshot. The loose copy goes only once it is listed inside; otherwise stop and keep it.
+if [ -f "$factory_snapshot" ]; then
+  tar -tzf "$bundle" "${factory_snapshot#/}" >/dev/null
+  rm -f -- "$factory_snapshot"
+fi
 printf '%s\n' "$bundle"
