@@ -34,7 +34,9 @@ class LivenessPollTests(unittest.TestCase):
                 for purpose,route,status in [('production','/v1/queue',200),('test','/v1/queue',429),('test','/v1/usage',200),('test','/v1/jobs/:id',200)]:
                     self.assertTrue(metrics.record('http','classscout',purpose,route=route,method='GET',http_status=status))
                 self.assertTrue(metrics.record('admitted','classscout','test',task='text_chat',model='m'))
-                self.assertEqual(stored(metrics),5)
+                # The 429 and the job event are rows; the three answered 200s are counted per hour (is_routine_http).
+                self.assertEqual(stored(metrics),2)
+                self.assertEqual(metrics.db.execute('SELECT SUM(count) FROM http_counts').fetchone()[0],3)
                 report={g['purpose']:g for g in metrics.summary(1)['projects']}
                 self.assertEqual(report['test']['http_requests'],3);self.assertEqual(report['production']['http_requests'],1)
             finally:metrics.close()

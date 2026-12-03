@@ -1,6 +1,6 @@
 """Tests for gateway.metrics: history survives restart with test and production kept apart, no content or ids
-are stored, pruning by age and event cap, job outcomes and timings, tenant-isolated /v1/usage, and
-metrics failures never stopping inference."""
+are stored, pruning by age and event cap, ordinary requests counted per hour so job polls cannot push job
+events out, job outcomes and timings, tenant-isolated /v1/usage, and metrics failures never stopping inference."""
 import json
 from pathlib import Path
 import tempfile
@@ -88,6 +88,41 @@ class MetricsTests(unittest.TestCase):
             server.shutdown();server.server_close()
         groups=self.metrics.summary()['projects']
         self.assertEqual(next(x for x in groups if x['project']=='unknown')['http_statuses'],{'401':1})
+
+    def rows(self, event):
+        return self.metrics.db.execute('SELECT COUNT(*) FROM events WHERE event=?', (event,)).fetchone()[0]
+
+    def test_job_polls_are_counted_per_hour_and_cannot_push_job_events_out(self):
+        # Board issue 15: an engine polls GET /v1/jobs/:id every two seconds until its job ends.
+        self.metrics.record('admitted', 'management', 'production', task='text_chat', model='text')
+        for _ in range(500):
+            self.metrics.record('http', 'management', 'production', route='/v1/jobs/:id', method='GET', http_status=200)
+            self.clock[0] += 2
+        self.metrics.record('finished', 'management', 'production', task='text_chat', model='text', status='completed', inference_ms=900)
+        with patch('gateway.metrics.MAX_EVENTS', 10):
+            self.metrics.prune()
+        self.assertEqual(self.rows('http'), 0)
+        group = self.metrics.summary()['projects'][0]
+        self.assertEqual((group['admitted'], group['completed'], group['http_requests'], dict(group['http_statuses'])), (1, 1, 500, {'200': 500}))
+
+    def test_an_unusual_request_is_still_stored_one_by_one(self):
+        for fields in [{'http_status': 404}, {'http_status': 503}, {'http_status': 200, 'error_code': 'queue_full'},
+                       {'http_status': 200, 'disconnected': True}, {'http_status': None}]:
+            self.metrics.record('http', 'classscout', 'production', route='/v1/jobs/:id', method='GET', **fields)
+        self.assertEqual(self.rows('http'), 5)
+        group = self.metrics.summary()['projects'][0]
+        self.assertEqual((group['http_requests'], group['client_disconnects']), (5, 1))
+
+    def test_counts_keep_their_project_and_window_and_expire_after_thirty_days(self):
+        self.metrics.record('http', 'camera', 'test', route='/v1/usage', method='GET', http_status=200)
+        self.metrics.record('http', 'classscout', 'production', route='/v1/jobs', method='POST', http_status=202)
+        self.assertEqual({g['project']: g['http_statuses'] for g in self.metrics.summary(tenant='camera')['projects']}, {'camera': {'200': 1}})
+        self.clock[0] += 13*3600
+        self.assertEqual(self.metrics.summary(12)['projects'], [])
+        self.assertEqual(self.metrics.summary(24)['projects'][1]['http_statuses'], {'202': 1})
+        self.clock[0] += 31*86400
+        self.metrics.prune()
+        self.assertEqual(self.metrics.db.execute('SELECT COUNT(*) FROM http_counts').fetchone()[0], 0)
 
     def test_metrics_failure_does_not_stop_requests(self):
         self.metrics.db.close()

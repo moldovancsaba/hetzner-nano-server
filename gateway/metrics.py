@@ -14,6 +14,8 @@ COLUMNS = ('at', 'event', 'tenant', 'purpose', 'task', 'model', 'status', 'http_
            'inference_ms', 'duration_ms', 'disconnected')
 RETENTION_SECONDS = 30 * 86400
 MAX_EVENTS = 200000
+# Hourly request counts (see is_routine_http): one row per hour, project, purpose, route, method and status.
+MAX_COUNT_ROWS = 50000
 
 
 def route_name(path):
@@ -36,6 +38,32 @@ def is_liveness_poll(method, route, purpose, http_status):
     other status (including 429 and 5xx) are still stored.
     """
     return method == 'GET' and route == '/v1/queue' and purpose == 'test' and http_status in {200, 401}
+
+
+def is_routine_http(http_status, error_code, disconnected):
+    """True for an ordinary answered request: a 2xx status, no error code, the client still connected.
+
+    Such a request is counted per hour (table http_counts) instead of stored as one event row. The engines poll
+    GET /v1/jobs/:id every two seconds until a job ends, so a single chat job wrote dozens of rows; on 2026-11-22
+    those rows had filled MAX_EVENTS and the window held 4.8 days instead of 30 (board issue 15). A request with
+    any other status, an error code or a client that went away is still stored one by one, as is every job event
+    (admitted, finished, acknowledged, cancelled, result_expired) that the timings and the capacity triggers read.
+    """
+    return isinstance(http_status, int) and not isinstance(http_status, bool) and 200 <= http_status < 300 \
+        and not error_code and not disconnected
+
+
+def hour_of(at):
+    return int(at // 3600)
+
+
+def new_group(key):
+    return {'project': key[0], 'purpose': key[1], 'admitted':0, 'completed':0,
+            'failed':0, 'acknowledged':0, 'cancelled':0, 'unacknowledged_expired_results':0,
+            'model_switches':0, 'http_requests':0, 'http_statuses':collections.Counter(),
+            'errors':collections.Counter(), 'models':collections.Counter(), 'tasks':collections.Counter(),
+            'client_disconnects':0, 'timings':{name:[] for name in
+                ['queue_ms','switch_ms','load_ms','inference_ms','duration_ms']}, 'latest_event_at':0}
 
 
 def distribution(values):
@@ -65,6 +93,9 @@ class Metrics:
                         'route TEXT, method TEXT, error_code TEXT, queue_ms REAL, switch_ms REAL, load_ms REAL, '
                         'inference_ms REAL, duration_ms REAL, disconnected INTEGER)')
         self.db.execute('CREATE INDEX IF NOT EXISTS events_window ON events(at, tenant, purpose)')
+        self.db.execute('CREATE TABLE IF NOT EXISTS http_counts (hour INTEGER, tenant TEXT, purpose TEXT, route TEXT, '
+                        'method TEXT, http_status INTEGER, count INTEGER, '
+                        'PRIMARY KEY (hour, tenant, purpose, route, method, http_status))')
         self.db.commit()
         self.writes = 0
         self.last_prune = 0
@@ -81,6 +112,9 @@ class Metrics:
             self.db.execute('DELETE FROM events WHERE at < ?', (self.clock()-RETENTION_SECONDS,))
             self.db.execute('DELETE FROM events WHERE id <= COALESCE((SELECT id FROM events '
                             'ORDER BY id DESC LIMIT 1 OFFSET ?), -1)', (MAX_EVENTS,))
+            self.db.execute('DELETE FROM http_counts WHERE hour < ?', (hour_of(self.clock()-RETENTION_SECONDS),))
+            self.db.execute('DELETE FROM http_counts WHERE hour <= COALESCE((SELECT hour FROM http_counts '
+                            'ORDER BY hour DESC LIMIT 1 OFFSET ?), -1)', (MAX_COUNT_ROWS,))
             self.db.commit()
             self.last_prune = self.clock()
 
@@ -96,6 +130,7 @@ class Metrics:
     def record(self, event, tenant='unknown', purpose='production', **fields):
         """Store one event; False when it was refused or not stored (unknown event, liveness poll, write failure).
 
+        An ordinary answered request (is_routine_http) is added to its hour's count instead of stored as a row.
         Only a write failure counts toward `failures`.
         """
         try:
@@ -106,6 +141,18 @@ class Metrics:
             row = {'at': self.clock(), 'event': event,
                    'tenant': tenant if tenant in TENANTS else 'unknown',
                    'purpose': purpose if purpose in {'test', 'production'} else 'invalid'}
+            if event == 'http' and is_routine_http(fields.get('http_status'), fields.get('error_code'), fields.get('disconnected')):
+                route, method = fields.get('route'), fields.get('method')
+                with self.lock:
+                    self.db.execute('INSERT INTO http_counts VALUES (?, ?, ?, ?, ?, ?, 1) ON CONFLICT(hour, tenant, purpose, route, '
+                                    'method, http_status) DO UPDATE SET count=count+1',
+                                    (hour_of(row['at']), row['tenant'], row['purpose'], route[:200] if isinstance(route, str) else '',
+                                     method[:200] if isinstance(method, str) else '', fields['http_status']))
+                    self.db.commit()
+                    self.writes += 1
+                    if self.writes % 100 == 0 or self.clock()-self.last_prune >= 3600:
+                        self.prune()
+                return True
             for key in ['task', 'model', 'status', 'http_status', 'route', 'method', 'error_code',
                         'queue_ms', 'switch_ms', 'load_ms', 'inference_ms', 'duration_ms', 'disconnected']:
                 value = fields.get(key)
@@ -151,12 +198,7 @@ class Metrics:
                 row = dict(zip(COLUMNS, values))
                 key = (row['tenant'], row['purpose'])
                 if key not in groups:
-                    groups[key] = {'project': key[0], 'purpose': key[1], 'admitted':0, 'completed':0,
-                        'failed':0, 'acknowledged':0, 'cancelled':0, 'unacknowledged_expired_results':0,
-                        'model_switches':0, 'http_requests':0, 'http_statuses':collections.Counter(),
-                        'errors':collections.Counter(), 'models':collections.Counter(), 'tasks':collections.Counter(),
-                        'client_disconnects':0, 'timings':{name:[] for name in
-                            ['queue_ms','switch_ms','load_ms','inference_ms','duration_ms']}, 'latest_event_at':0}
+                    groups[key] = new_group(key)
                 group = groups[key]
                 group['latest_event_at'] = max(group['latest_event_at'], row['at'])
                 if row['error_code']:
@@ -178,6 +220,20 @@ class Metrics:
                     group[row['event']] += 1
                 elif row['event'] == 'result_expired':
                     group['unacknowledged_expired_results'] += 1
+            # Counted requests: every hour that starts inside the window, so a window's counts are accurate to the hour.
+            sql = 'SELECT hour, tenant, purpose, http_status, count FROM http_counts WHERE hour >= ? AND hour <= ?'
+            parameters = [math.ceil((now-hours*3600)/3600), hour_of(now)]
+            if tenant is not None:
+                sql += ' AND tenant=?'
+                parameters.append(tenant)
+            for hour, row_tenant, row_purpose, status, count in self.db.execute(sql, parameters):
+                key = (row_tenant, row_purpose)
+                if key not in groups:
+                    groups[key] = new_group(key)
+                group = groups[key]
+                group['http_requests'] += count
+                group['http_statuses'][str(status)] += count
+                group['latest_event_at'] = max(group['latest_event_at'], hour*3600)
             oldest = self.db.execute('SELECT MIN(at) FROM events').fetchone()[0]
             discarded = self.db.execute('SELECT value FROM settings WHERE key=?', ('discarded_through',)).fetchone()
         reports = []
@@ -192,6 +248,8 @@ class Metrics:
                 'projects': reports,
                 'notes': ['Purpose is declared by the caller; unmarked tests look like production.',
                           'Test-marked GET /v1/queue polls answered 200 or 401 (the host monitor and external watchdog) are not stored.',
+                          'Ordinary answered requests (2xx, no error, client connected) are counted per hour, not stored one by one; '
+                          'their counts are accurate to the hour and they are not in oldest_retained_event_at.',
                           'Completion proves server output; acknowledgement proves a client deleted its retained result.',
                           'No request bodies, answers, image hashes, job IDs, IPs or credentials are retained.']}
 
