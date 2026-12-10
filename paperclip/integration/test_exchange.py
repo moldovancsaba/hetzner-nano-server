@@ -118,6 +118,19 @@ class ExchangeTests(unittest.TestCase):
         self.call(self.oc, '/events', event)
         self.call(self.pc, '/source-offers', self.offer())
 
+    def test_expired_offer_holds_no_capacity(self):
+        self.store.capacity = 1
+        self.call(self.pc, '/source-offers', self.offer())
+        _, claim = self.claim()
+        self.receipt(claim['items'][0])
+        self.now += 86401
+        status = self.store.status(self.pc)
+        self.assertEqual((status['source_pending'], status['held_count']), (0, 1))
+        self.call(self.pc, '/source-offers', self.offer())
+        with self.assertRaises(ExchangeError) as e:
+            self.call(self.pc, '/source-offers', self.offer())
+        self.assertEqual(e.exception.code, 'capacity_hold')
+
     def test_future_expired_unknown_recipe_and_duplicate_json_fail(self):
         value = self.offer(); value['expires_at'] = iso(self.now - 1)
         with self.assertRaises(ExchangeError):self.call(self.pc, '/source-offers', value)

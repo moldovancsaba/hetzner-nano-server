@@ -6,6 +6,11 @@ def digest(path):
  with open(path,'rb') as f:
   for block in iter(lambda:f.read(1024*1024),b''):h.update(block)
  return h.hexdigest()
+def reason(text):
+ """The end of an error message with passwords and keys blanked, so it is safe to keep."""
+ text=re.sub(r'(://[^:/@\s]+:)[^@\s]+@',r'\1***@',text or '')
+ text=re.sub(r'(?i)((?:password|secret|token|api[_-]?key)\w*["\']?\s*[=:]\s*["\']?)[^\s"\',]+',r'\1***',text)
+ return ' '.join(text.split())[-500:]
 def run(mode):
  ROOT.mkdir(mode=0o700,exist_ok=True)
  if mode=='prune':
@@ -13,7 +18,7 @@ def run(mode):
   return prune(ROOT,apply=True)
  if mode=='create':
   r=subprocess.run(['/opt/narimato-paperclip/snapshot.sh'],capture_output=True,text=True,timeout=600)
-  if r.returncode:raise RuntimeError('snapshot_failed')
+  if r.returncode:raise RuntimeError('snapshot_failed: '+reason(r.stderr or r.stdout))
   source=pathlib.Path(r.stdout.strip())
   if source.parent!=pathlib.Path('/root/paperclip-backups') or not re.fullmatch(PATTERN,source.name):raise ValueError('Unexpected snapshot location')
   target=ROOT/source.name;os.replace(source,target);target.chmod(0o600)
@@ -33,4 +38,4 @@ def run(mode):
  raise ValueError('Unknown snapshot action')
 if __name__=='__main__':
  try:print(json.dumps(run(sys.argv[1])))
- except Exception as e:print(json.dumps({'status':'failed','error_category':type(e).__name__}));sys.exit(1)
+ except Exception as e:print(json.dumps({'status':'failed','error_category':type(e).__name__,'reason':reason(str(e))}));sys.exit(1)

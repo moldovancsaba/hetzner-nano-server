@@ -157,7 +157,8 @@ class Store:
             if kind == 'source_offer':
                 if timestamp(value['expires_at']) <= now or timestamp(value['fetched_at']) > now + 300:
                     raise ExchangeError('invalid_request')
-                if db.execute("SELECT count(*) FROM messages WHERE kind='source_offer' AND application=? AND client=? AND processed=0", (app, client)).fetchone()[0] >= self.capacity:
+                # An offer past its expiry can no longer be examined, so it holds no capacity.
+                if db.execute("SELECT count(*) FROM messages WHERE kind='source_offer' AND application=? AND client=? AND processed=0 AND expires>?", (app, client, now)).fetchone()[0] >= self.capacity:
                     raise ExchangeError('capacity_hold', 429, True, 60)
                 if db.execute("SELECT count(*) FROM messages WHERE kind='source_offer' AND application=? AND client=? AND created>=?", (app, client, now - now % 86400)).fetchone()[0] >= self.daily:
                     raise ExchangeError('capacity_hold', 429, True, 3600)
@@ -296,7 +297,7 @@ class Store:
             for scope in principal['clients']:
                 app, client = scope['application'], scope['client']
                 rows = db.execute('''SELECT m.kind,m.created FROM messages m WHERE m.application=? AND m.client=? AND
-                    ((m.kind='source_offer' AND m.processed=0) OR (m.kind='event' AND NOT EXISTS(SELECT 1 FROM deliveries d WHERE d.message=m.id AND d.acked IS NOT NULL)))''', (app, client)).fetchall()
+                    ((m.kind='source_offer' AND m.processed=0 AND m.expires>?) OR (m.kind='event' AND NOT EXISTS(SELECT 1 FROM deliveries d WHERE d.message=m.id AND d.acked IS NOT NULL)))''', (app, client, now)).fetchall()
                 held += db.execute("SELECT count(*) FROM messages WHERE kind='source_offer' AND application=? AND client=? AND processed=0 AND expires<=?", (app, client, now)).fetchone()[0]
                 held += db.execute("SELECT count(*) FROM projection WHERE application=? AND client=? AND (json_extract(payload,'$.state')='uncertain' OR json_extract(payload,'$.readback.result') IN ('unavailable','found_conflict'))", (app, client)).fetchone()[0]
                 for row in rows:

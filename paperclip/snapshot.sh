@@ -3,7 +3,11 @@
 set -eu
 cd /opt/narimato-paperclip
 backup_started="$(date +%s)"
-docker exec -u node narimato-paperclip node --import ./cli/node_modules/tsx/dist/loader.mjs cli/src/index.ts db:backup --retention-days 7 --json >/dev/null
+# A failed database dump must say why: its output is only discarded when it succeeds.
+if ! native="$(docker exec -u node narimato-paperclip node --import ./cli/node_modules/tsx/dist/loader.mjs cli/src/index.ts db:backup --retention-days 7 --json 2>&1)"; then
+  printf 'database dump failed: %s\n' "$(printf '%s' "$native" | tail -n 5)" >&2
+  exit 1
+fi
 umask 077
 mkdir -p /root/paperclip-backups
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"

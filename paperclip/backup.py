@@ -6,7 +6,7 @@ SSH_OPTIONS=['-o','BatchMode=yes','-o','ConnectTimeout=20','-o','UseKeychain=yes
 SSH=['ssh',*SSH_OPTIONS,'root@2.29.113.132']
 def execute(args,data=None,timeout=900):
  result=subprocess.run(args,input=data,capture_output=True,timeout=timeout)
- if result.returncode:raise RuntimeError('backup_transport_or_snapshot_failed')
+ if result.returncode:raise RuntimeError('backup_transport_or_snapshot_failed: '+' '.join((result.stdout+result.stderr).decode('utf-8','replace').split())[-700:])
  return result.stdout
 
 def verify(path,expected):
@@ -82,4 +82,4 @@ def main():
 if __name__=='__main__':
  try:main()
  except Exception as e:
-  DEST.mkdir(parents=True,mode=0o700,exist_ok=True);(DEST/'last-failure.json').write_text(json.dumps({'at':time.time(),'error_category':type(e).__name__,'reason':str(e)[:200]})+'\n');print(json.dumps({'status':'failed','error_category':type(e).__name__}));sys.exit(1)
+  DEST.mkdir(parents=True,mode=0o700,exist_ok=True);(DEST/'last-failure.json').write_text(json.dumps({'at':time.time(),'error_category':type(e).__name__,'reason':str(e)[:800]})+'\n');print(json.dumps({'status':'failed','error_category':type(e).__name__}));sys.exit(1)

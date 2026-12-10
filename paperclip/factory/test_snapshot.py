@@ -1,7 +1,7 @@
 """Tests for paperclip/snapshot.sh: the recovery bundle must hold every credential file the factory service loads, and the
 factory snapshot must be taken before the bundle is written. A service environment file added without a bundle entry
 leaves a restore without that secret."""
-import os,pathlib,re,subprocess,tarfile,tempfile,unittest
+import importlib.util,os,pathlib,re,subprocess,tarfile,tempfile,unittest
 HERE=pathlib.Path(__file__).resolve().parent
 script=HERE.parent/'snapshot.sh'
 if not script.exists():script=pathlib.Path('/opt/narimato-paperclip/snapshot.sh')
@@ -32,4 +32,14 @@ class SnapshotTests(unittest.TestCase):
  def test_loose_snapshot_is_kept_when_the_bundle_lacks_it(self):
   code,output,kept=self.run_cleanup(inside=False)
   self.assertNotEqual(code,0);self.assertEqual(output,'');self.assertTrue(kept)
+ def test_a_failed_database_dump_says_why(self):
+  block='if ! native='+script.read_text().split('if ! native=',1)[1].split('\nfi\n',1)[0]+'\nfi\n'
+  with tempfile.TemporaryDirectory() as folder:
+   fake=pathlib.Path(folder)/'docker';fake.write_text('#!/bin/sh\necho "no space left on device"\nexit 1\n');fake.chmod(0o700)
+   result=subprocess.run(['sh','-euc',block],env={**os.environ,'PATH':folder+os.pathsep+os.environ['PATH']},capture_output=True,text=True)
+  self.assertEqual(result.returncode,1);self.assertIn('no space left on device',result.stderr)
+ def test_the_kept_reason_has_no_passwords(self):
+  path=script.parent/'scheduled-backup.py';spec=importlib.util.spec_from_file_location('scheduled_backup',path);module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+  kept=module.reason('failed postgres://app:hunter2@db:5432/x PGPASSWORD=hunter3 {"api_key": "hunter4"} disk full')
+  self.assertNotIn('hunter',kept);self.assertIn('disk full',kept)
 if __name__=='__main__':unittest.main()
