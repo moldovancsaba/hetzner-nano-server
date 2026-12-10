@@ -17,7 +17,7 @@ Paperclip: https://paperclip.haho.ai. Enter the same password as Pandora and ope
 2. Include one or two public, official provider page URLs in its description. State which provider facts or support question you need researched.
 3. Assign **Research Analyst**, or **Support Drafter** for a draft reply, and set the task to **Todo**. Assignment wakes the agent. These roles run when assigned tasks.
 4. The agent posts a draft with source links, exact evidence, missing fields and a draft reference. It assigns the task to the owner in **In review**.
-5. To recheck a listing, create a task assigned to **Content Quality Reviewer** in the same project. Include `Draft reference: <reference from research comment>` in its description. Set it to **Todo**.
+5. To recheck a listing, create a task assigned to **Content Quality Reviewer** in the same project. Include `Draft reference: <reference from research comment>` in its description. Set it to **Todo**. A ClassScout source check queued by the factory itself (`Factory workflow: source_quality`) closes as **Done** once it has its result, passed or not, when the automatic quality gate is on: the factory retries a failed draft and publishes a passed one from its own ledger, so nobody has to review the task.
 6. Read the evidence and approve or request changes. Approval in Paperclip does not publish into ClassScout. Complete ClassScout Classes listings can advance through the Publication Coordinator; see the publication guide.
 
 Suggested research description:
@@ -29,6 +29,8 @@ Racket Land (worldwide, every racket sport) and Sportolok are served through the
 ## Publication
 
 The [publication workflow](PUBLISHING.md) takes complete ClassScout class and camp listings through source enrichment, image preparation, the automatic quality gate (or human approval when the gate is off) and the canonical publishing API. NAR-26 (Keylab) was the first packet. The other research/support roles remain draft-only.
+
+New York place and name rules ([area.py](area.py)): the verified street address decides the borough, and an address outside the five boroughs is not published. When the pages do not name exactly one neighborhood, it comes from the address: the town written in it, or else OpenStreetMap's address search (street address only, at most one request a second, each answer kept), accepted only for the same building and a neighborhood ClassScout lists. ClassScout files some small neighborhoods under a larger one; its name for the same place is kept. A page title ("A | B") is cut to the website's own name, or the draft is held. A provider ClassScout already lists goes to the existing-listing check instead of being added again.
 
 ## Boundaries
 
@@ -44,6 +46,7 @@ Model defaults follow the shared gateway's ranked `auto` policy, currently Grani
 - Draft registry: `/var/lib/narimato-factory/factory.sqlite3`. Stores draft facts, supporting quotes, source hashes/timestamps and run outcomes; full source pages are not retained.
 - Public web reads enforce public DNS/IPs, pinned connections, checked redirects, robots rules and response-size limits. Private addresses and factory hosts are rejected.
 - Expected source/input errors hand the blocked task to the owner with an explicit action. Paperclip records an expected process cancellation when ownership passes to the human; verify the persisted task and confirmed reassignment rather than treating that cancellation as a failed draft. Unexpected execution failures remain failed and may need Paperclip's typed execution reconciliation before retry. Do not erase recovery holds or edit the database to force a replay.
+- A scheduled round lists only the task states it acts on (`company_ops.issue_rows`). Finished tasks are most of the board and keep growing; listing them all holds the database for minutes and fills the factory's day. Only the operating summary reads every task.
 
 Run tests with `python3 -m unittest discover -s paperclip/factory -p 'test_*.py'`. Live acceptance tasks use the `[Factory test]` prefix, which marks gateway inference as test traffic. Never use that prefix for ordinary business tasks.
 

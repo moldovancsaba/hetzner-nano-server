@@ -89,6 +89,7 @@ def parse_brief(issue):
  if not 1<=len(urls)<=4:raise ValueError('Publication tasks need one to four official source pages')
  hosts={urllib.parse.urlsplit(u).hostname.removeprefix('www.') for u in urls}
  if len(hosts)!=1:raise ValueError('All publication sources must belong to the same provider host')
+ fields['Publication name']=clean_name(fields['Publication name'],urls[0])
  fields['urls']=urls;return fields
 
 def buckets(lo,hi):return [label for a,b,label in [(0,2,'0–2'),(3,5,'3–5'),(6,8,'6–8'),(9,12,'9–12'),(13,17,'Teens')] if lo<=b and hi>=a]
@@ -100,12 +101,21 @@ def third_party_listing(url):
  host=(urllib.parse.urlsplit(str(url)).hostname or '').lower()
  return any(host==h or host.endswith('.'+h) for h in LISTING_HOSTS)
 
-def normalize_sources(brief,pages,facts):
- import evidence
+def clean_name(name,url):
+ """"Studio | Kids classes" is a page title. Keep the one part that is the website's own name; otherwise change nothing."""
+ if '|' not in name:return name
+ site=(urllib.parse.urlsplit(str(url)).hostname or '').lower().removeprefix('www.').split('.')[0]
+ flat=lambda value:re.sub(r'[^a-z0-9]','',value.lower())
+ parts=[p.strip() for p in name.split('|') if len(flat(p))>=5 and (flat(p) in flat(site) or len(flat(site))>=5 and flat(site) in flat(p))]
+ return parts[0] if len(parts)==1 else name
+
+def normalize_sources(brief,pages,facts,areas=None):
+ """`areas(address)` is the neighborhood already looked up for a street address (area.recorded)."""
+ import evidence,area
  facts=[f for f in facts if f['field']!='address' or evidence.street(f['value'])]
  if any(third_party_listing(page['url']) for page in pages):raise ValueError('The source is a third-party list or directory, not the provider; a first-party provider page is required')
  text='\n'.join(p['text'] for p in pages)
- for field in ['Publication name','Borough','Neighborhood','Activity']:
+ for field in ['Publication name','Activity']:
   if norm(brief[field]) not in norm(text):raise ValueError(field+' is not supported by these source pages')
  if not re.search(r'\b'+('camps?' if brief['Format']=='Camps' else 'class(?:es)?')+r'\b',text,re.I):raise ValueError('Program format not evidenced')
  # No stale or fabricated fact is inherited from the seven-field research draft.
@@ -113,6 +123,10 @@ def normalize_sources(brief,pages,facts):
  for f in facts:
   if any(norm(f['quote']) in norm(p['text']) and norm(f['value']) in norm(f['quote']) for p in pages):valid[f['field']]=f['value']
  if not valid.get('address') or not re.search(r'\d',valid['address']):raise ValueError('Missing source-verified street address')
+ if area.outside(valid['address']):raise ValueError('The verified address is outside New York City')
+ for field,placed in [('Borough',area.borough_of),('Neighborhood',areas)]:
+  # The page may name the place itself, or the verified address may establish it.
+  if norm(brief[field]) not in norm(text) and (placed(valid['address']) if placed else None)!=brief[field]:raise ValueError(field+' is not supported by these source pages')
  named=[b for b in BOROUGH_NAMES if re.search(r'\b'+b+r'\b',valid['address'],re.I)]
  if named and brief['Borough'] not in named:raise ValueError('The brief borough '+brief['Borough']+' conflicts with the verified address, which names '+', '.join(named))
  if '|' in brief['Publication name']:raise ValueError('The publication name looks like a page title (it contains "|"); a clean provider name is required')
@@ -140,7 +154,7 @@ def normalize_sources(brief,pages,facts):
  proof={'sources':[{'url':p['url'],'title':p['title'],'sha256':p['sha256'],'fetched_at':p['fetched_at']} for p in pages],'ages':ages,'schedules':schedules,'price':price,'facts':[{k:f[k] for k in ['field','value','quote']} for f in facts if f['field'] in valid],'normalized':normalized}
  return normalized,proof
 
-def collect_for_publication(brief,web,facts):
+def collect_for_publication(brief,web,facts,areas=None):
  pages=[];tried=set();pending=list(brief['urls']);host=urllib.parse.urlsplit(pending[0]).hostname.removeprefix('www.');last_error='No accepted source pages'
  while pending and len(tried)<4:
   url=pending.pop(0)
@@ -150,7 +164,7 @@ def collect_for_publication(brief,web,facts):
    page=web.page(url)
    if urllib.parse.urlsplit(page['url']).hostname.removeprefix('www.')!=host:raise ValueError('Source redirected to another provider host')
    pages.append(page)
-   normalized,proof=normalize_sources(brief,pages,facts)
+   normalized,proof=normalize_sources(brief,pages,facts,areas)
    if all(u in tried for u in brief['urls']):return pages,normalized,proof
   except ValueError as error:last_error=str(error)
   except Exception as error:last_error='Source could not be read: '+type(error).__name__
@@ -182,12 +196,18 @@ def category_banner(media):
  media=media or {}
  return media.get('status')=='ready' and (media.get('qualification') or {}).get('status')=='accepted' and any(d.get('code')=='content_card_category_banner_fallback' for d in media.get('diagnostics',[])) and urllib.parse.urlsplit(media.get('uploadedUrl') or '').hostname=='i.ibb.co'
 
-def completed_body(prepared,proof,issue_id):
+def completed_body(prepared,proof,issue_id,listed_in=None):
+ """`listed_in(borough)` is ClassScout's published neighborhood list for that borough."""
  if not prepared.get('gateResult',{}).get('approved'):raise ValueError('ClassScout publication blockers: '+('; '.join(x['code']+': '+x['message'] for x in prepared.get('gateResult',{}).get('errors',[])))[:1400])
  resolved=prepared['resolvedDraft'];draft=copy.deepcopy(resolved['draft'])
  expected=proof['normalized']
  for field,source in [('name','title'),('category','categoryHint'),('borough','boroughRaw'),('neighborhood','neighborhoodRaw'),('address','addressRaw')]:
-  if norm(draft.get(field))!=norm(expected[source]):raise ValueError('Canonical adapter changed source-backed '+field+'; review before approval')
+  if norm(draft.get(field))==norm(expected[source]):continue
+  # ClassScout files some small neighborhoods under a larger one it also lists (Lincoln Square under Upper West Side). Its
+  # name for the same place is kept; a name missing from its list on either side is still refused.
+  listed=listed_in(expected['boroughRaw']) if listed_in and field=='neighborhood' else []
+  if expected[source] in listed and draft.get(field) in listed:proof['catalog_neighborhood']=draft[field];continue
+  raise ValueError('Canonical adapter changed source-backed '+field+'; review before approval')
  if prepared['entityKind']!='provider':raise ValueError('Only provider publications are supported')
  media=prepared.get('mediaResult') or {}
  if not (proof.get('image_placeholder') is True and category_banner(media)) and (media.get('status')!='ready' or media.get('originalUrl') not in proof.get('image_candidates',[]) or media.get('sourceDocumentUrl') not in [p['url'] for p in proof['sources']]):raise ValueError('Prepared image lacks checked official-page provenance')
@@ -302,12 +322,17 @@ def run(issue,board,config,web,database,client=None,execution=None):
  if urllib.parse.urlsplit(entity['source_url']).hostname.removeprefix('www.')!=urllib.parse.urlsplit(brief['urls'][0]).hostname.removeprefix('www.'):raise ValueError('Research identity and publication sources have different hosts')
  with database() as db:extra=[r[0] for r in db.execute('SELECT DISTINCT s.url FROM sources s JOIN facts f ON f.source_id=s.id WHERE f.entity_id=?',(brief['Draft reference'],))]
  brief['urls']=list(dict.fromkeys(brief['urls']+[u for u in extra if urllib.parse.urlsplit(u).hostname.removeprefix('www.')==urllib.parse.urlsplit(brief['urls'][0]).hostname.removeprefix('www.')]))[:4]
- pages,normalized,proof=collect_for_publication(brief,web,facts);images=media_candidates(pages);proof['image_candidates']=images
+ import area
+ pages,normalized,proof=collect_for_publication(brief,web,facts,area.recorded(database));images=media_candidates(pages);proof['image_candidates']=images
  if execution:ensure_execution(issue,board,config,execution,input_hash)
  prepared=client.call('/api/content-intelligence/prepare-review',{'draftId':'paperclip-'+issue['id'],'normalizedListing':normalized,'evidenceSummary':{'sources':proof['sources']},'workflowMetadata':{'source':'paperclip','allowCategoryBannerFallback':True},'mediaRequest':{'candidateId':'paperclip-'+issue['id'],'sourceImageUrl':images[0],'fallbackImageUrls':images[1:],'sourceDocumentUrl':pages[0]['url'],'destinationEntityKind':'provider','requestedBy':'publication-workflow'} if images else None})
  if category_banner(prepared.get('mediaResult')):proof['image_placeholder']=True
- body=completed_body(prepared,proof,issue['id'])
- if client.existing_provider(body['draftPayload']['id']) is not None:raise ValueError('This provider already exists; route it to existing-listing review, not new publication')
+ import growth
+ body=completed_body(prepared,proof,issue['id'],lambda borough:growth.locations().get(borough,[]))
+ existing=body['draftPayload']['id']
+ if client.existing_provider(existing) is not None:
+  import pipeline
+  return pipeline.existing_listing(issue,brief,existing,board,config,database)
  if renewal_of:proof['renewal_of']=renewal_of
  packet_hash=sha({'body':body,'proof':proof});markdown=review_markdown(body,proof,packet_hash)
  with database() as db:db.execute('INSERT INTO publication_packets VALUES(?,?,?,?,?,?,?,?,?,?,?)',(packet_hash,issue['id'],input_hash,'prepared',json.dumps(body),json.dumps(proof),None,None,None,stamp(),stamp()))

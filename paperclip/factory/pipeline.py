@@ -90,13 +90,29 @@ def advance(issue,entity,board,config,database,web=None,role='publication'):
  delivery_progress.record(database,row,facts,child['id'],child.get('status','todo'))
  return child
 
+def existing_listing(issue,brief,provider,board,config,database):
+ """The catalog already holds this provider: send its pages to the existing-listing review instead of adding it twice."""
+ initialize(database);entity=brief['Draft reference'];provider=catalog.clean_id(provider)
+ publisher=next(k for k,v in config['agents'].items() if v['role']=='publication')
+ key='existing-listing-'+publishing.sha({'provider':provider,'entity':entity})
+ description='Factory workflow: refresh_provider\nDraft reference: '+entity+'\nCatalog provider: '+provider+'\n\n'+'\n'.join(brief['urls'][:4])
+ child=board.call('/companies/'+config['company_id']+'/issues',{'idempotencyKey':key,'title':prefix(issue)+'Review contact refresh: '+brief['Publication name'][:125],'projectId':issue['projectId'],'parentId':issue['id'],'description':description,'status':'todo','assigneeAgentId':publisher,'reviewPolicy':'human_only'})
+ with database() as db:
+  db.execute('INSERT OR IGNORE INTO pipeline_links VALUES(?,?,?,?,?,?)',(key,'refresh_provider',issue['id'],child['id'],child['identifier'],time.time()))
+  row=db.execute('SELECT * FROM entities WHERE id=?',(entity,)).fetchone();facts=[tuple(r) for r in db.execute('SELECT field,value,quote,source_id FROM facts WHERE entity_id=? ORDER BY field',(entity,))]
+ delivery_progress.record(database,row,facts,child['id'],child.get('status','todo'))
+ return {'stage':'existing_listing','entities':[],'markdown':'ClassScout already lists this provider, so nothing new is added. Its pages go to the existing-listing check: '+child['identifier']+'.','final_status':'done','automatic_progress':quality_gate.enabled(config,issue)}
+
 def after_quality(issue,result,board,config,database,web=None):
  if not config.get('operational_workflows_enabled') or catalog.field(issue,'Factory workflow')!='source_quality':return
- if result.get('review',{}).get('status')!='ready_for_human_review':return
- children=[advance(issue,e,board,config,database,web,'quality') for e in result.get('entities',[])];names=[c['identifier'] for c in children if c]
- if names:
-  result['markdown']+='\n\nNext publication/content check: '+', '.join(names)+'. The configured quality policy authorizes eligible writes.'
-  if quality_gate.enabled(config,issue):result.update(final_status='done',automatic_progress=True)
+ status=result.get('review',{}).get('status')
+ if status not in {'ready_for_human_review','needs_more_evidence'}:return
+ if status=='ready_for_human_review':
+  children=[advance(issue,e,board,config,database,web,'quality') for e in result.get('entities',[])];names=[c['identifier'] for c in children if c]
+  if names:result['markdown']+='\n\nNext publication/content check: '+', '.join(names)+'. The configured quality policy authorizes eligible writes.'
+ # A finished check waits for nobody. The draft and its outcome are in the factory ledger, which picks a failed draft up again
+ # (evidence rechecks) and a passed one for publication. Left in review, these tasks only pile up on the board.
+ if quality_gate.enabled(config,issue):result.update(final_status='done',automatic_progress=True)
 
 def run_queue(issue,board,config,web,database,execution):
  import growth

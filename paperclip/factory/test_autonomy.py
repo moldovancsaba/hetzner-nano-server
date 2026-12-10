@@ -104,8 +104,13 @@ class AutonomyTests(unittest.TestCase):
   web=Mock();self.assertEqual(company_ops.recheck_blocked([self.source],self.board,self.config,web,worker.database),[]);web.page.assert_not_called()
  def test_native_coordinator_finishes_without_model_or_search(self):
   issue={'id':'tick','projectId':'ops','title':'Coordination','description':'Factory workflow: autonomous_coordination'}
-  result=autonomy.run(issue,self.board,self.config,Mock(),worker.database,{})
+  listings=[];answer=self.board.call
+  def call(path,body=None,method=None):
+   if path.startswith('/companies/company/issues?'):listings.append(path)
+   return answer(path,body,method)
+  with patch.object(self.board,'call',side_effect=call):result=autonomy.run(issue,self.board,self.config,Mock(),worker.database,{})
   self.assertEqual(result['final_status'],'done');self.assertEqual(len(self.creates),1)
+  self.assertTrue(listings);self.assertTrue(all(p.endswith('&status=blocked%2Cin_review') for p in listings))
 
  def test_specific_branch_with_missing_facts_does_not_repeat_parser_expansion(self):
   self.issues['source'].update(projectId='pa',description='Factory workflow: engine_candidate\nBranch depth: 1')

@@ -151,7 +151,7 @@ def run(issue,board,config,web,database,execution):
  try:source_project_tasks=source_projects.coordinate(database,config,board,deadline=source_deadline)
  except (OSError,ValueError,RuntimeError,KeyError,TypeError):source_project_tasks={'state':'source-project-runtime-held'}
  handoffs=company_ops.dispatch_pending(board,config,database,limit=10)
- tasks=company_ops.issue_rows(board,config)
+ tasks=company_ops.issue_rows(board,config,'blocked,in_review')
  import packet_renewal,search_workflow
  renewals=packet_renewal.coordinate(tasks,board,config,database)
  search_recoveries=search_workflow.recover_contract(board,config,database)

@@ -105,6 +105,17 @@ class OperationalTests(unittest.TestCase):
  def test_failed_quality_does_not_advance_to_publication(self):
   with patch('pipeline.advance') as advance:pipeline.after_quality({'description':'Factory workflow: source_quality'}, {'review':{'status':'needs_more_evidence'},'entities':['entity']},Mock(),{'operational_workflows_enabled':True},worker.database)
   advance.assert_not_called()
+ def test_a_finished_source_check_closes_itself_instead_of_waiting_for_a_person(self):
+  issue={'description':'Factory workflow: source_quality','projectId':'project'}
+  config={'operational_workflows_enabled':True,'automatic_quality_gate':{'enabled':True},'projects':{'project':'ClassScout'}}
+  for status in ('needs_more_evidence','ready_for_human_review'):
+   result={'review':{'status':status},'entities':['entity'],'markdown':'checked'}
+   with patch('pipeline.advance',return_value=None):pipeline.after_quality(issue,result,Mock(),config,worker.database)
+   self.assertEqual((result.get('final_status'),result.get('automatic_progress')),('done',True),status)
+  for other in ({**config,'automatic_quality_gate':{'enabled':False}},{**config,'projects':{'project':'Sportolok'}}):
+   result={'review':{'status':'needs_more_evidence'},'entities':['entity'],'markdown':'checked'}
+   pipeline.after_quality(issue,result,Mock(),other,worker.database)
+   self.assertNotIn('final_status',result)
  def test_digest_uses_task_state_and_never_calls_a_model_or_search(self):
   board=Mock();board.call.return_value=[{'id':'blocked','identifier':'NAR-B','title':'Missing evidence','companyId':'company','projectId':'project','status':'blocked'}]
   issue={'id':'digest'};config={'company_id':'company','projects':{'project':'ClassScout'}}

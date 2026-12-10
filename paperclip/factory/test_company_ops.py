@@ -27,6 +27,23 @@ class CompanyTests(unittest.TestCase):
   t={'id':'held','companyId':'company','title':'Held','status':'blocked','description':'No source yet'};board=Mock();board.call.return_value=[t]
   for _ in range(2):ops.reliability(self.issue,board,self.config,Mock(),worker.database)
   self.assertEqual(sum(c.args[0].endswith('/comments') for c in board.call.call_args_list),1)
+ def test_recovery_round_lists_only_blocked_work_and_closes_a_finished_continuation(self):
+  parent={'id':'parent','companyId':'company','title':'Publish','status':'blocked','identifier':'NAR-1','description':''};child={'id':'child','companyId':'company','title':'Search','status':'in_review','identifier':'NAR-2'};calls=[]
+  def call(path,body=None,method=None):
+   calls.append((path,body,method))
+   if path.startswith('/companies/company/issues?'):return [parent] if 'offset=0&' in path else []
+   if path=='/issues/child':return child
+   return {'id':'saved'}
+  board=Mock();board.call.side_effect=call;sw.initialize(worker.database)
+  with worker.database() as db:
+   db.execute("INSERT INTO search_jobs(issue_id,parent_publication,status,outcome_json) VALUES('search','parent','completed',?)",(json.dumps({'continuation_id':'child'}),))
+   db.execute("INSERT INTO runs VALUES('child-run','child','p','publication','completed',?,NULL,'2026-10-28T00:00:00Z','2026-10-28T00:00:01Z')",(json.dumps({'stage':'published'}),))
+  ops.reliability(self.issue,board,self.config,Mock(),worker.database)
+  self.assertFalse([c for c in calls if c[2]=='PATCH'])
+  child['status']='done';result=ops.reliability(self.issue,board,self.config,Mock(),worker.database)
+  self.assertEqual(result['report']['original_tasks_reconciled'],['NAR-1']);self.assertIn(('/issues/parent',{'status':'done'},'PATCH'),calls)
+  listings=[c[0] for c in calls if c[0].startswith('/companies/company/issues?')]
+  self.assertTrue(listings);self.assertTrue(all(p.endswith('&status=blocked') for p in listings))
  def test_freshness_change_enters_independent_research_once_per_hash(self):
   row,page,client,web=self.stored();board=Mock();board.call.return_value={'identifier':'NAR-NEW'}
   with patch('company_ops.evidence.crawl',return_value=[page]):ops.freshness(self.issue,board,self.config,web,worker.database,client)

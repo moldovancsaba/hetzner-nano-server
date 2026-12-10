@@ -63,22 +63,29 @@ def established(facts,pages,key):
  n=publishing.norm
  return {f['value'] for f in facts if f['field']==key and n(f['value']) in n(f['quote']) and n(f['quote']) in n(pages.get(f['url'],{}).get('text',''))}
 
-def evaluate(issue,row,facts,pages,known,vocabulary):
+def evaluate(issue,row,facts,pages,known,vocabulary,locate=None):
  """The editorial brief from page evidence, or the fields that blocked it, first failure first.
 
- Returns (brief, gaps); gaps is a list of (field, detail) and is empty when the brief is complete."""
+ The verified street address decides the borough; `locate(address, borough)` may give its neighborhood when the pages do
+ not name exactly one. Returns (brief, gaps); gaps is a list of (field, detail) and is empty when the brief is complete."""
  combined='\n'.join(p['text'] for p in pages.values());values={};gaps=[]
  if publishing.third_party_listing(row['source_url']):gaps.append(('source','is a third-party list or directory, not the provider; a first-party provider page is needed'))
  for key in ['name','address']:
   found=established(facts,pages,key)
   if len(found)==1:values[key]=next(iter(found))
   else:gaps.append((key,'is not established by a quoted source line' if not found else 'has %d conflicting quoted values'%len(found)))
+ if 'name' in values:values['name']=publishing.clean_name(values['name'],row['source_url'])
  if set(values)=={'name','address'}:
   import evidence
   matches=[p for p in known if not p.get('owner_managed') and publishing.norm(p.get('name'))==publishing.norm(values['name']) and evidence.host(p.get('website',''))==evidence.host(row['source_url']) and evidence.address_matches(p.get('address'),values['address'])]
   if len(matches)==1:return {'Catalog provider':matches[0]['id']},[]
  borough=catalog.field(issue,'Discovery borough');activity=catalog.field(issue,'Discovery activity');kind=catalog.field(issue,'Discovery format','Classes')
+ import area
+ address=values.get('address');placed=area.borough_of(address) if address else None
+ if placed:borough=placed
  for key,hint,choices in [('borough',borough,BOROUGHS),('activity',activity,ACTIVITIES)]:
+  if key=='borough' and address and area.outside(address):gaps.append((key,'cannot be set: the verified address is outside New York City'));continue
+  if key=='borough' and placed:continue
   named=[c for c in choices if present(c,combined)]
   if hint not in choices:gaps.append((key,'has no valid search hint'))
   elif hint not in named:gaps.append((key,'"%s" is not named on the source pages%s'%(hint,' (they name '+', '.join(named)+')' if named else '')))
@@ -86,6 +93,10 @@ def evaluate(issue,row,facts,pages,known,vocabulary):
  neighborhoods=[]
  if borough in BOROUGHS:
   neighborhoods=[x for x in vocabulary().get(borough,[]) if present(x,combined)]
+  # The address of this very location settles it. Looked up only when nothing else holds the draft.
+  if len(neighborhoods)!=1 and placed and locate and not gaps:
+   found=locate(address,borough)
+   if found:neighborhoods=[found]
   # Multiple locations on a provider page need a more focused page; never pick the first.
   if len(neighborhoods)!=1:gaps.append(('neighborhood','is missing: no %s neighborhood is named on the source pages'%borough if not neighborhoods else 'is ambiguous: %d %s neighborhoods are named (%s); a focused page is needed'%(len(neighborhoods),borough,', '.join(neighborhoods[:6]))))
  if gaps:return {},gaps
@@ -156,7 +167,7 @@ def infer(issue,row,database,web,config=None,role=None):
  with database() as db:
   previous=db.execute('SELECT checked_at,result_json FROM commissioning_checks WHERE entity_id=?',(row['id'],)).fetchone()
   facts=[dict(r) for r in db.execute('SELECT f.field,f.value,f.quote,s.url FROM facts f JOIN sources s ON s.id=f.source_id WHERE entity_id=?',(row['id'],))]
- input_hash=publishing.sha({'policy':'verified-existing-branch-v6','facts':facts,'updated_at':row.get('updated_at'),'hints':issue.get('description')})
+ input_hash=publishing.sha({'policy':'verified-address-area-v7','facts':facts,'updated_at':row.get('updated_at'),'hints':issue.get('description')})
  if previous and time.time()-previous['checked_at']<3600 and json.loads(previous['result_json']).get('input_hash')==input_hash:
   return json.loads(previous['result_json']).get('brief',{})
  page=web.page(row['source_url']);source_pages={row['source_url']:page}
@@ -164,14 +175,16 @@ def infer(issue,row,database,web,config=None,role=None):
   if f['url'] not in source_pages and len(source_pages)<4 and urllib.parse.urlsplit(f['url']).hostname.removeprefix('www.')==urllib.parse.urlsplit(row['source_url']).hostname.removeprefix('www.'):source_pages[f['url']]=web.page(f['url'])
  catalog.initialize(database)
  with database() as db:known=[json.loads(r[0])['provider'] for r in db.execute('SELECT result_json FROM catalog_checks') if 'provider' in json.loads(r[0])]
- brief,gaps=evaluate(issue,row,facts,source_pages,known,locations);remote=None
+ import area
+ locate=lambda address,borough:area.neighborhood_of(address,borough,locations().get(borough,[]),database)
+ brief,gaps=evaluate(issue,row,facts,source_pages,known,locations,locate);remote=None
  initial_urls=list(source_pages)
  if gaps and len(source_pages)<4 and not publishing.third_party_listing(row['source_url']):
   import evidence
   purpose='identity' if any(f in {'name','address','borough','neighborhood'} for f,_ in gaps) else 'program'
   focused=evidence.crawl(row['source_url'],web,maximum=4,purpose=purpose,seed=list(source_pages.values()))
   source_pages.update({p['url']:p for p in focused})
-  brief,gaps=evaluate(issue,row,facts,source_pages,known,locations)
+  brief,gaps=evaluate(issue,row,facts,source_pages,known,locations,locate)
  if gaps and config and role:
   # Optional paid help, only to choose between values the pages already name; every choice is rechecked here.
   brief,remote=refine(issue,row,facts,source_pages,gaps,locations,database,config,role,json.loads(previous['result_json']) if previous else None)

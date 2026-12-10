@@ -19,8 +19,12 @@ def initialize(database):
 
 def role(config,name):return next(k for k,v in config['agents'].items() if v['role']==name)
 def project(config,name):return next(k for k,v in config['projects'].items() if v==name)
-def issue_rows(board,config):
- return [v for v in issue_pages.fetch(board.call,config['company_id']) if v.get('companyId')==config['company_id'] and not v.get('title','').startswith('[Factory test]')]
+def listed(config,issue):return issue.get('companyId')==config['company_id'] and not issue.get('title','').startswith('[Factory test]')
+
+def issue_rows(board,config,statuses):
+ # Finished tasks are most of the board and only grow; listing them all takes the database minutes. Name the states acted on.
+ query='&'+urllib.parse.urlencode({'status':statuses})
+ return [v for v in issue_pages.fetch(lambda path:board.call(path+query),config['company_id']) if listed(config,v)]
 
 def classify(message):
  message=message.casefold()
@@ -48,7 +52,7 @@ def unresolved(database,issue):
 def reliability(issue,board,config,web,database):
  initialize(database)
  from portfolio import recover_legacy
- legacy=recover_legacy(board,config,database);dispatched=dispatch_pending(board,config,database);tasks=issue_rows(board,config);actions=[]
+ legacy=recover_legacy(board,config,database);dispatched=dispatch_pending(board,config,database);tasks=issue_rows(board,config,'blocked');actions=[]
  for task in [t for t in tasks if t['status']=='blocked'][:30]:
   with database() as db:
    run=db.execute('SELECT error,result FROM runs WHERE issue_id=? ORDER BY started_at DESC LIMIT 1',(task['id'],)).fetchone()
@@ -67,8 +71,12 @@ def reliability(issue,board,config,web,database):
  for job in jobs:
   result=json.loads(job['outcome_json']);cid=result.get('continuation_id')
   if not cid:continue
-  child=next((t for t in tasks if t['id']==cid),None);parent=next((t for t in tasks if t['id']==job['parent_publication']),None)
-  if not child or child['status']!='done' or not parent or parent['status']!='blocked':continue
+  parent=next((t for t in tasks if t['id']==job['parent_publication']),None)
+  if not parent or parent['status']!='blocked':continue
+  # A finished continuation is not in the blocked list; read that one task.
+  try:child=board.call('/issues/'+cid)
+  except RuntimeError:continue
+  if not listed(config,child) or child.get('status')!='done':continue
   # Do not mistake a manual close for a verified publication result.
   with database() as db:verified=db.execute("SELECT 1 FROM runs WHERE issue_id=? AND status='completed' AND json_extract(result,'$.stage') IN ('published','publication_published','refresh_applied','refresh_no_change')",(cid,)).fetchone()
   if verified:
