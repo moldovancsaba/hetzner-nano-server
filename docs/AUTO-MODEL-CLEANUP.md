@@ -1,5 +1,7 @@
 # Automatic model-weight cleanup
 
+**Switched off since 2026-11-29** (the server only answers chats, see [HISTORY](HISTORY.md)): the timer is disabled and nothing deletes model weights on its own. The text below describes how it works when it is on.
+
 Owner policy, updated 2026-10-30: retain **the top three models in each current job-specific ranking**, plus models used by valid non-test inference requests in the last **3 days** (it was 14 days until 2026-10-30; see [the change record](#shortened-window-and-end-of-the-grace-2026-10-30)). This replaces the previous permanent alternative pins and seven-day rollback-cache target.
 
 ## What stays

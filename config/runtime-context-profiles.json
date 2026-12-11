@@ -5,7 +5,8 @@
     "benchmarks/paperclip-context/compatibility-8k-bounded-cache.json",
     "benchmarks/paperclip-context/bounded-cache-runtime.json",
     "benchmarks/vision-evaluation/qwen-profile-preflight.json",
-    "benchmarks/vision-evaluation/qwen-service-diagnostics.json"
+    "benchmarks/vision-evaluation/qwen-service-diagnostics.json",
+    "benchmarks/chat-speed-20261129/results.json"
   ],
   "checks": {
     "short_structured_passed": 14,
@@ -26,10 +27,10 @@
       "status": "passed",
       "profile": {
         "num_ctx": 8192,
-        "num_batch": 128,
+        "num_batch": 256,
         "max_output_tokens": 1024,
         "timeout_seconds": 900,
-        "prompt_cache_mib": 128,
+        "prompt_cache_mib": 400,
         "context_checkpoints": 2
       }
     },
@@ -41,10 +42,10 @@
       "status": "passed",
       "profile": {
         "num_ctx": 8192,
-        "num_batch": 128,
+        "num_batch": 256,
         "max_output_tokens": 1024,
         "timeout_seconds": 900,
-        "prompt_cache_mib": 128,
+        "prompt_cache_mib": 400,
         "context_checkpoints": 2
       }
     },
@@ -56,10 +57,10 @@
       "status": "passed",
       "profile": {
         "num_ctx": 8192,
-        "num_batch": 128,
+        "num_batch": 256,
         "max_output_tokens": 1024,
         "timeout_seconds": 900,
-        "prompt_cache_mib": 128,
+        "prompt_cache_mib": 400,
         "context_checkpoints": 2
       }
     },
@@ -71,10 +72,10 @@
       "status": "passed",
       "profile": {
         "num_ctx": 8192,
-        "num_batch": 128,
+        "num_batch": 256,
         "max_output_tokens": 1024,
         "timeout_seconds": 900,
-        "prompt_cache_mib": 128,
+        "prompt_cache_mib": 400,
         "context_checkpoints": 2
       }
     },
@@ -86,10 +87,10 @@
       "status": "passed",
       "profile": {
         "num_ctx": 8192,
-        "num_batch": 128,
+        "num_batch": 256,
         "max_output_tokens": 1024,
         "timeout_seconds": 900,
-        "prompt_cache_mib": 128,
+        "prompt_cache_mib": 400,
         "context_checkpoints": 2
       }
     },
@@ -101,10 +102,10 @@
       "status": "passed",
       "profile": {
         "num_ctx": 8192,
-        "num_batch": 128,
+        "num_batch": 256,
         "max_output_tokens": 1024,
         "timeout_seconds": 900,
-        "prompt_cache_mib": 128,
+        "prompt_cache_mib": 400,
         "context_checkpoints": 2
       }
     },

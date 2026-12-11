@@ -34,4 +34,17 @@ class ManagedTests(unittest.TestCase):
  def test_the_services_that_run_from_the_repository_are_covered(self):
   paths={h for _,h,_,_ in inst.managed()}
   for needed in ('/opt/narimato-gateway/gateway/server.py','/opt/narimato-chat/server.py','/opt/narimato-gateway/operations/monitor.py','/opt/narimato-model-cleanup/cleaner.py','/opt/narimato-discovery/collect.py','/etc/systemd/system/narimato-model-cleanup.timer','/etc/caddy/Caddyfile'):self.assertIn(needed,paths)
+class TimerTests(unittest.TestCase):
+ def test_switched_off_timers_stay_managed_but_are_not_required_by_the_health_check(self):
+  self.assertEqual(inst.TIMERS_ON,())
+  paths={h for _,h,_,_ in inst.managed()}
+  for timer in inst.TIMERS:self.assertIn('/etc/systemd/system/'+timer,paths)
+  sent=[];original=inst.run
+  def fake(host,identity,remote,stdin=None,check=True):
+   sent.append(remote);return '\n'.join([s+' active' for s in inst.SERVICES]+['gateway 401','public 401','ollama 200'])
+  inst.run=fake
+  try:ok,_=inst.health('h',None)
+  finally:inst.run=original
+  self.assertTrue(ok)
+  for timer in inst.TIMERS:self.assertNotIn(timer,sent[0])
 if __name__=='__main__':unittest.main()

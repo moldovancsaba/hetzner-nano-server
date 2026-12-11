@@ -13,6 +13,14 @@ Read README.md first, then the guide for your task. Server access and credential
 - Follow each application repository's own instructions when touching it. Do not change Vercel Production configuration or publish releases merely because local server access works.
 - No external messages, recurring monitoring, bulk stress tests, destructive volume removal, or server deletion are implicit in documentation maintenance.
 
+## Chat answers only (owner rule 2026-11-28)
+
+The Chatbot API only helps answer clients: the ClassScout chat and, once connected, the Management chats. Never point a background, batch, pipeline or enrichment job at it; that work belongs on the Mac mini's model.
+
+- **Exception (owner 2026-11-29):** Camera, Habi (`habigoal`) and Pandora keep their keys and routes until each has a replacement or the owner retires it. A job of theirs that needs another model (a picture check, the Hungarian route) unloads the chat model.
+- **Removed on 2026-11-29:** the `paperclip`, `management` and `sportolok` keys. Do not add them back. A new Management chat key is made only when Management's chats are connected.
+- **Switched off on 2026-11-29:** the hourly model cleanup and the daily model search. `TIMERS_ON` in `scripts/install_inference_host.py` is empty, so the installer leaves them off. The two timer sections below say how they work when they are on.
+
 ## Independent capability evaluation
 
 English chat, English structured tasks, image analytics, and non-English capabilities are separate workstreams. Never penalize or approve an English model based on non-English results, or average languages into a combined score. Keep non-English evidence in benchmarks/non-english/, with per-language and per-task approval. English OCR does not establish other-language OCR. Read that workstream’s report before any language-specific routing change.

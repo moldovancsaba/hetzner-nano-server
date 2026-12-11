@@ -6,7 +6,7 @@ Contents: [System context](#system-context) · [Inference host](#inference-host)
 
 ## System context
 
-Two small Hetzner Cloud hosts plus the owner's Mac. The inference host serves local models to the owner's applications through one authenticated queue. The Paperclip host runs the Paperclip company application and the ClassScout research factory, which is the heaviest client of the inference host.
+Two small Hetzner Cloud hosts plus the owner's Mac. The inference host serves local models to the owner's applications through one authenticated queue; since 2026-11-28 it is meant for chat answers only (owner rule), and the removal of its other clients and services is not finished. The Paperclip host runs the Paperclip company application and the ClassScout research factory, whose model now runs on the Mac ([../paperclip/mac_model/README.md](../paperclip/mac_model/README.md)).
 
 ```mermaid
 flowchart LR
@@ -45,7 +45,7 @@ flowchart LR
   PCADDY --> PC
   PCADDY --> FAC
   PC -->|process adapter| FAC
-  FAC -->|paperclip key| CADDY
+  FAC -->|doorway key, over the Mac's one-way tunnel| MAC[Mac mini<br/>doorway and Ollama]
   FAC --> CSAPI
   FAC --> BRAVE
   FAC -.->|only while Brave rests| PPLX
@@ -85,8 +85,8 @@ flowchart LR
 | Moderation helpers | `moderation/server.py`, `moderation/policy.py` | imported by the gateway | none | none. The standalone service on :8089 is retired and kept for rollback |
 | Monitor | `operations/monitor.py`, `alerts.py`, `notifications.py` | `narimato-monitor.service`, 30 s loop | none | `/var/lib/narimato-monitor/status.json` |
 | External watchdog | `operations/external_watchdog.py` | on the Paperclip host, 30 s loop | none | `/var/lib/narimato-external-watchdog/status.json` |
-| Storage cleaner | `storage/cleaner.py` | oneshot, hourly timer | none | `/var/lib/narimato-model-cleanup/` reports |
-| Research collector | `research/collect.py` | oneshot, daily 03:30 Europe/Budapest (+ up to 15 min jitter) | none | `/var/lib/narimato-model-discovery/` |
+| Storage cleaner | `storage/cleaner.py` | oneshot, hourly timer (**switched off 2026-11-29**) | none | `/var/lib/narimato-model-cleanup/` reports |
+| Research collector | `research/collect.py` | oneshot, daily 03:30 Europe/Budapest (+ up to 15 min jitter) (**switched off 2026-11-29**) | none | `/var/lib/narimato-model-discovery/` |
 | Dashboard builder | `scripts/build_dashboard.py` | run by hand through `deploy_dashboard.py` | none | `/var/www/narimato-benchmarks/` |
 
 Caddy holds no API keys and does not authenticate; the gateway and the chat server do.
@@ -126,7 +126,7 @@ Public routes (Caddy): `/benchmarks/*` static and public; `/v1/{usage,models,cha
 | `POST /internal/model-storage` | loopback and the maintenance key | acquire, renew or release the storage lease |
 | `/chat/`, `/chat/login`, `/chat/api` | Pandora password cookie plus `Origin` check | one in-flight request; the backend then calls the gateway as the `pandora` tenant |
 
-Tenants are `classscout`, `habigoal`, `camera`, `pandora` and, when its key is set, `paperclip`, `management` and `sportolok`. Every product that calls a Chatbot API model goes through this one queue; the Racket Land management and Sportolok engines joined on 2026-11-12 (text chat only, the same verified 8192-token profile as ClassScout, no image or Hungarian route). Each has its own key from the gateway environment (at least 32 characters, all distinct, compared in constant time). Which tenant may run which task is in `config/job-routes.json` (`job-router.v2`).
+Tenants are `classscout`, `habigoal`, `camera` and `pandora`. The API is for chat answers only (owner rule 2026-11-28); `habigoal`, `camera` and `pandora` stay as an exception (owner 2026-11-29). The `paperclip`, `management` and `sportolok` keys were removed on 2026-11-29. The code and `config/job-routes.json` still name those three, and the gateway would load one again if its key were put back. Each has its own key from the gateway environment (at least 32 characters, all distinct, compared in constant time). Which tenant may run which task is in `config/job-routes.json` (`job-router.v2`).
 
 ### Scheduler and limits
 
@@ -139,7 +139,7 @@ One worker runs one job at a time. The values below are the code's, not the targ
 | Result retention / queue wait | 300 s / 180 s |
 | Body limit | 6 MiB for the camera tenant, 256 KiB for others (Caddy caps earlier: 128 KB for `/chat`, 6 MB for moderation; the chat server repeats the 128,000-byte limit) |
 | Synchronous chat wait | 100 s, then 504; input over 4096 counted tokens is refused |
-| Ollama (compose) | one parallel request, one loaded model, queue 8, 2048-token default context, 30 min keep-alive, 2 CPUs, 2800 MiB |
+| Ollama (compose) | one parallel request, one loaded model, queue 8, 2048-token default context, 30 min default keep-alive (the gateway asks for the 8192-token chat model to stay loaded, `keep_alive` -1, since 2026-11-28, and loads it itself when nothing is loaded, since 2026-11-29), saved-request cache 400 MiB with 2 checkpoints, 2 CPUs, 2800 MiB |
 | Extended text profile | 8192 tokens; budget is `num_ctx − max_tokens − 1536` counted with a hash-pinned tokenizer |
 | Images | up to 4 MiB and 16 MP; JPEG, PNG or WebP; resized and re-encoded before inference |
 | Maintenance lease | 300 s, persisted across restarts |
@@ -274,7 +274,7 @@ Every integration has a fixed origin and a bound in code.
 
 | Service | Use | Bounds |
 | --- | --- | --- |
-| Inference host | all model calls, asynchronous jobs with `model: auto` | 8K context, 1024 output tokens, 600 s deadline, test or production purpose marker |
+| Mac mini model (through its tunnel) | all factory model calls, `qwen2.5:7b` | one request at a time inside the Mac's model line, 32K context, 1024 output tokens, 440 s deadline, waits and retries while busy or unreachable |
 | Brave Search | source discovery | daily and window quotas, cooldown after failures, 2 s spacing, fixed locales, strict safe search |
 | Perplexity Search | fallback source discovery, only while Brave's allowance rests; off unless `perplexity_enabled` and its key are present | one request an hour, 24 a day, 744 a month, counted before the call; first query of a task only; no safe-search setting, so the factory's own page checks are the filter; not used for source-only exchange projects ([PERPLEXITY.md](../paperclip/factory/PERPLEXITY.md)) |
 | Segmind | optional paid extraction and brief choices | $10 a month, $0.40 a day, call caps, a 120% account-spend guard; a failure pauses the lane and the local result stands |

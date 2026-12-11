@@ -30,6 +30,10 @@ TOKENIZER=(G+'tokenizers/granite4-h-1b.json','e2bad66439538cb4d5a7580680932432ed
 ENV_FILES=('/etc/narimato-gateway.env','/etc/narimato-chat.env','/etc/narimato-model-cleanup.env','/etc/narimato-monitor.env')
 SERVICES=('narimato-gateway','narimato-chat','narimato-monitor')
 TIMERS=('narimato-model-cleanup.timer','narimato-model-discovery.timer')
+# Timers that must be running. None since 2026-11-29: the server only answers chats (owner rule 2026-11-28), so the
+# hourly model cleanup and the daily model search are switched off. Their files stay managed; to turn one back on,
+# name it here as well as enabling it on the host, otherwise the health check will not watch it.
+TIMERS_ON=()
 def managed():
  """(repository path, host path, service to restart after a real change or '' for none, kind)."""
  m=[('gateway/%s.py'%n,G+'gateway/%s.py'%n,'narimato-gateway','py') for n in ('server','catalog','long_context','usage','metrics','hungarian')]
@@ -117,10 +121,10 @@ def lease(host,identity,action,token=''):
  """Maintenance lease on the gateway, called on the host so the key never leaves it. acquire succeeds only when idle."""
  return json.loads(run(host,identity,'python3 - %s %s'%(action,token),LEASE.encode()) or '{}')
 def health(host,identity):
- """(ok, lines): services and timers active, gateway and public API answer 401 without a key, Ollama answers 200."""
- out=run(host,identity,"for s in %s; do echo \"$s $(systemctl is-active $s)\"; done; echo \"gateway $(curl -s -o /dev/null -m 10 -w %%{http_code} http://127.0.0.1:8090/v1/models)\"; echo \"public $(curl -s -o /dev/null -m 15 -w %%{http_code} https://chatbotapi.haho.ai/v1/models)\"; echo \"ollama $(curl -s -o /dev/null -m 10 -w %%{http_code} http://127.0.0.1:11434/api/version)\""%' '.join(SERVICES+TIMERS),check=False)
+ """(ok, lines): services and required timers active, gateway and public API answer 401 without a key, Ollama answers 200."""
+ out=run(host,identity,"for s in %s; do echo \"$s $(systemctl is-active $s)\"; done; echo \"gateway $(curl -s -o /dev/null -m 10 -w %%{http_code} http://127.0.0.1:8090/v1/models)\"; echo \"public $(curl -s -o /dev/null -m 15 -w %%{http_code} https://chatbotapi.haho.ai/v1/models)\"; echo \"ollama $(curl -s -o /dev/null -m 10 -w %%{http_code} http://127.0.0.1:11434/api/version)\""%' '.join(SERVICES+TIMERS_ON),check=False)
  lines=out.strip().splitlines();expect={'gateway 401','public 401','ollama 200'}
- return len(lines)==len(SERVICES)+len(TIMERS)+len(expect) and all(l in expect or (l.endswith(' active')) for l in lines),lines
+ return len(lines)==len(SERVICES)+len(TIMERS_ON)+len(expect) and all(l in expect or (l.endswith(' active')) for l in lines),lines
 def restart(host,identity,service,backup,rows):
  """Restart one service, the gateway only while it holds the maintenance lease. Put its files back if it is not healthy after."""
  token=''
@@ -161,7 +165,7 @@ def main(argv=None):
   run(host,key,"mkdir -p '%s' && cat > '%s'"%(os.path.dirname(TOKENIZER[0]),TOKENIZER[0]),data)
  backup=install(host,key,rows,time.strftime('%Y%m%dT%H%M%SZ',time.gmtime())) if pending else ''
  if any(r['kind']=='unit' for r in pending):run(host,key,'systemctl daemon-reload')
- run(host,key,'for t in %s; do systemctl is-enabled --quiet $t || systemctl enable --now $t; done'%' '.join(TIMERS))
+ if TIMERS_ON:run(host,key,'for t in %s; do systemctl is-enabled --quiet $t || systemctl enable --now $t; done'%' '.join(TIMERS_ON))
  services=sorted({r['restart'] for r in pending if r['restart'] not in ('','COMPOSE','CADDY')});ok=True
  if a.restart:
   for s in services:ok=restart(host,key,s,backup,rows) and ok

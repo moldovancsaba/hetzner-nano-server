@@ -53,8 +53,10 @@ def _native_request(data, profile):
             tool['function']['arguments'] = args
             tool.pop('id', None)
             tool.pop('type', None)
+    # keep_alive -1 keeps the model loaded. This server answers chats; with a time limit, the first visitor after a
+    # quiet spell waited for the model to load and read its instructions again (owner decision 2026-11-28).
     request = {'model': data['model'], 'messages': messages, 'stream': False,
-               'think': False, 'keep_alive': '30m',
+               'think': False, 'keep_alive': -1,
                'options': {'num_ctx': profile['num_ctx'], 'num_batch': profile['num_batch'],
                            'num_predict': data['max_tokens'], 'temperature': data['temperature']}}
     tools = data.get('tools')

@@ -6,6 +6,28 @@ Covers history up to `67a9f91`. `python3 scripts/check_changelog.py` lists any l
 
 Sections used: **Added** (new capability), **Changed** (behaviour, policy or defaults), **Fixed** (a defect corrected), **Security**, **Operations** (deployment, hosts, retention), **Documentation**.
 
+## 2026-11-29
+
+### Changed
+
+- Chat requests reuse their shared instructions far more often: the model's saved point moved from 128 to 256 tokens before the end (`num_batch` 256 on the 8192 chat profile) and the saved-request cache grew from 128 to 400 MiB, which before could not hold a single real chat request. On 12 fixed made-up requests the median fell from 22.7 to 11.7 s ([record](benchmarks/chat-speed-20261129/README.md)). Answers read from a saved point can differ in wording; the 14 structured checks still pass.
+- The gateway loads the chat model by itself while idle when nothing is loaded, for example after a restart (`ChatModelKeeper`, with tests).
+
+### Security
+
+- The `paperclip`, `management` and `sportolok` Chatbot API keys were removed from the inference host; they now get 401. `classscout`, `habigoal`, `camera` and `pandora` still work. Camera, Habi and Pandora are a stated exception to the chat-only rule until each has a replacement or is retired.
+
+### Operations
+
+- The hourly model cleanup and the daily model search are switched off. The installer keeps their unit files up to date but no longer enables or requires them (`TIMERS_ON`, with a unit test).
+
+## 2026-11-28
+
+### Changed
+
+- The research factory's model moved from the Chatbot API to the Mac mini (`qwen2.5:7b`) through a new narrow doorway and a one-way SSH tunnel (`paperclip/mac_model/`, with tests). A busy or unreachable Mac makes a research task wait, for up to a day, instead of rejecting its source page. The extraction wording was fitted to the new model, and blank placeholders and conflicting repeats are dropped before the unchanged evidence check.
+- The 8192-token chat model now stays loaded: the gateway sends `keep_alive` -1 instead of 30 minutes (`gateway/long_context.py`, with a unit test). With a limit, the first chat after a quiet spell had to load the model and read its instructions again. Installed with `scripts/install_inference_host.py`.
+
 ## 2026-11-26
 
 ### Fixed

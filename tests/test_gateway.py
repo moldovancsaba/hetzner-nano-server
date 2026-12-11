@@ -11,7 +11,7 @@ import base64,io,json,threading,time,unittest,urllib.request,urllib.error
 from pathlib import Path
 from unittest.mock import patch
 from PIL import Image
-from gateway.server import Scheduler,Server,Runner,ROUTES,UpstreamUncertain,text_input,POLICY_PATH
+from gateway.server import Scheduler,Server,Runner,ROUTES,UpstreamUncertain,text_input,POLICY_PATH,ChatModelKeeper
 from gateway.catalog import ModelCatalog,SelectionError
 from gateway.long_context import tokenizer
 
@@ -138,4 +138,50 @@ class Tests(unittest.TestCase):
   self.assertEqual(req('/v1/chat/completions',body)[0],200)
   code,data=req('/v1/chat/completions',{**body,'stream':True});self.assertEqual(code,200);self.assertIn('data: [DONE]',data);self.assertIn('chat.completion.chunk',data)
   self.assertEqual(req('/v1/jobs/'+job,method='DELETE')[0],200);self.assertEqual(req('/v1/jobs/'+job)[0],404)
+class KeeperTests(unittest.TestCase):
+ def keeper(self,loaded,fail=False):
+  calls=[]
+  def call(path,body=None,timeout=None):
+   calls.append((path,body))
+   if fail:raise UpstreamUncertain()
+   return {'models':loaded}
+  return ChatModelKeeper(catalog(),call=call),calls
+ def test_loads_the_chat_model_with_the_chat_jobs_load_options_when_nothing_is_loaded(self):
+  keeper,calls=self.keeper([])
+  self.assertTrue(keeper())
+  path,body=calls[-1]
+  profile=catalog().select('text_chat',None,tenant='classscout')['model_profile']
+  self.assertEqual((path,body['model'],body['messages'],body['keep_alive']),('/api/chat',TEXT_DEFAULT,[],-1))
+  self.assertEqual(body['options'],{'num_ctx':profile['num_ctx'],'num_batch':profile['num_batch']})
+ def test_never_replaces_a_loaded_model_and_waits_before_looking_again(self):
+  keeper,calls=self.keeper([{'name':'another-model'}])
+  self.assertTrue(keeper.due());self.assertFalse(keeper());self.assertFalse(keeper.due())
+  self.assertEqual([path for path,_ in calls],['/api/ps'])
+ def test_an_unreachable_model_program_is_not_an_error(self):
+  keeper,_=self.keeper([],fail=True)
+  self.assertFalse(keeper())
+ def test_the_worker_keeps_the_model_only_while_idle_and_still_runs_jobs(self):
+  kept=threading.Event();states=[]
+  class Keeper:
+   wanted=False;scheduler=None
+   def due(self):return self.wanted
+   def __call__(self):
+    self.wanted=False;s=self.scheduler;states.append((s.active,len(s.queue),s.maintenance));kept.set()
+  holder=Keeper()
+  scheduler=Scheduler(lambda *args:(completion(),{}),keeper=holder)
+  holder.scheduler=scheduler;holder.wanted=True
+  self.assertTrue(kept.wait(8));self.assertEqual(states,[(None,0,None)])
+  job,_=scheduler.submit('classscout','text_chat',{})
+  self.assertEqual(wait(scheduler,'classscout',job)['status'],'completed')
+ def test_a_keeper_that_crashes_does_not_stop_the_only_worker(self):
+  crashed=threading.Event()
+  class Keeper:
+   wanted=True
+   def due(self):return self.wanted
+   def __call__(self):
+    self.wanted=False;crashed.set();raise TypeError('unexpected reply')
+  scheduler=Scheduler(lambda *args:(completion(),{}),keeper=Keeper())
+  self.assertTrue(crashed.wait(8))
+  job,_=scheduler.submit('classscout','text_chat',{})
+  self.assertEqual(wait(scheduler,'classscout',job)['status'],'completed')
 if __name__=='__main__':unittest.main()

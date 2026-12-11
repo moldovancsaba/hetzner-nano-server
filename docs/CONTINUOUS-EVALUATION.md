@@ -1,5 +1,7 @@
 # Continuous model discovery and evaluation plan
 
+**Switched off since 2026-11-29** (the server only answers chats, see [HISTORY](HISTORY.md)): the daily collection and the hourly cleaner timers are disabled. The text below describes how they work when they are on. Future model testing belongs on another machine.
+
 ## What is scheduled now
 
 A server-side systemd timer collects **public metadata only** every day at **03:30 Europe/Budapest**, with up to 15 minutes of randomized delay. The timer is persistent, so a missed run is caught up after downtime. It does not download weights, run inference, change rankings/defaults, capture live requests or send external messages.

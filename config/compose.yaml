@@ -11,11 +11,12 @@ services:
       OLLAMA_MAX_QUEUE: "8"
       OLLAMA_CONTEXT_LENGTH: "2048"
       OLLAMA_KEEP_ALIVE: "30m"
-      # Do not remove or raise the next two. They cap the prompt cache (128 MiB) and the context
-      # checkpoints (2) so repeated 8K requests fit inside mem_limit. With the default 8 GiB cache,
-      # repeated requests were OOM-killed under this cap even though a single long request succeeded
-      # (docs/OPERATIONS.md, "Context and cache limits").
-      LLAMA_ARG_CACHE_RAM: "128"
+      # Do not remove the next two, and do not raise them without a new memory measurement. They cap
+      # the saved instructions (400 MiB: one saved chat request with 2 checkpoints needs about
+      # 176 MiB, so 128 MiB could hold none) and the checkpoints (2) so everything fits inside
+      # mem_limit. With the default 8 GiB cache, repeated requests were OOM-killed under this cap even
+      # though a single long request succeeded (docs/OPERATIONS.md, "Context and cache limits").
+      LLAMA_ARG_CACHE_RAM: "400"
       LLAMA_ARG_CTX_CHECKPOINTS: "2"
     mem_limit: 2800m
     cpus: 2

@@ -26,6 +26,11 @@ class Tests(unittest.TestCase):
         with self.assertRaises(ValueError):
             text_input(data, 'granite4:1b-h')
 
+    def test_the_chat_model_is_asked_to_stay_loaded(self):
+        data = {'model': 'granite4:1b-h', 'messages': [{'role': 'user', 'content': 'Hi'}], 'max_tokens': 256,
+                'temperature': 0}
+        self.assertEqual(native_request(data, PROFILE)['keep_alive'], -1)
+
     def test_tool_schemas_are_in_the_count(self):
         counter = Mock()
         counter.encode.return_value.ids = range(100)

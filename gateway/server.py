@@ -93,6 +93,38 @@ def native(path, body=None, timeout=NATIVE_TIMEOUT):
 CATALOG = ModelCatalog(POLICY_PATH, lambda: native('/api/tags', timeout=5))
 
 
+class ChatModelKeeper:
+    """Loads the chat model while the front door is idle and no model is loaded.
+
+    Otherwise the first visitor after a restart of the host or the model program, or after another model's job
+    has unloaded, waits for the load too (owner rule 2026-11-28: this server answers chats). It never unloads
+    a model and never submits or records a job.
+    """
+    TENANT = 'classscout'
+
+    def __init__(self, catalog, call=None, every=30, clock=time.monotonic):
+        self.catalog, self.call, self.every, self.clock = catalog, call or native, every, clock
+        self.next_check = 0
+
+    def due(self):
+        return self.clock() >= self.next_check
+
+    def __call__(self):
+        self.next_check = self.clock() + self.every
+        try:
+            if self.call('/api/ps', timeout=10).get('models'):
+                return False
+            choice = self.catalog.select('text_chat', None, tenant=self.TENANT)
+            profile = choice['model_profile']
+            # The same load options as a chat job: with other values the first job would load the model again.
+            self.call('/api/chat', {'model': choice['model'], 'messages': [], 'stream': False, 'keep_alive': -1,
+                                    'options': {'num_ctx': profile['num_ctx'], 'num_batch': profile['num_batch']}},
+                      timeout=NATIVE_TIMEOUT)
+            return True
+        except (UpstreamError, UpstreamUncertain, SelectionError, KeyError, ValueError):
+            return False
+
+
 class Runner:
     def __init__(self, catalog=None):
         self.last_switch = None
@@ -256,7 +288,8 @@ def hungarian_text_input(data, model, profile):
 
 
 class Scheduler:
-    def __init__(self, runner=None, usage=None, maintenance_store=None, metrics=None):
+    def __init__(self, runner=None, usage=None, maintenance_store=None, metrics=None, keeper=None):
+        self.keeper = keeper
         self.metrics = metrics
         self.usage = usage
         self.maintenance_store = maintenance_store
@@ -437,15 +470,26 @@ class Scheduler:
         while True:
             with self.cv:
                 self.clean()
+                keep = False
                 while not self.queue or self.circuit_open or self.maintenance:
+                    keep = bool(self.keeper) and not (self.queue or self.circuit_open or self.maintenance) and self.keeper.due()
+                    if keep:
+                        break
                     self.cv.wait(timeout=5)
                     self.clean()
-                job_id = self.queue.popleft()
-                row = self.rows[job_id]
-                row.update(status='running', started_at=time.time())
-                self.active = job_id
-                payload = row['_payload']
-                row['_timeout'] = job_timeout(row['task'], payload)
+                if not keep:
+                    job_id = self.queue.popleft()
+                    row = self.rows[job_id]
+                    row.update(status='running', started_at=time.time())
+                    self.active = job_id
+                    payload = row['_payload']
+                    row['_timeout'] = job_timeout(row['task'], payload)
+            if keep:
+                try:
+                    self.keeper()  # outside the lock, so jobs are still accepted and queued while the model loads
+                except Exception:
+                    pass  # this is the only worker: nothing the keeper hits may stop it from running jobs
+                continue
             uncertain = False
             try:
                 result, switch = self.runner(row['task'], payload, row['model'])
@@ -776,4 +820,4 @@ if __name__ == '__main__':
     maintenance_key=os.environ['GATEWAY_MAINTENANCE_KEY']
     if len(maintenance_key)<32:raise RuntimeError('Strong maintenance key required')
     metrics=open_metrics(Path(os.environ['MODEL_USAGE_PATH']).with_name('metrics.sqlite3'))
-    Server(('127.0.0.1',8090),keys,scheduler=Scheduler(usage=usage,maintenance_store=LeaseStore(Path(os.environ['MODEL_USAGE_PATH']).with_name('storage-maintenance.json')),metrics=metrics),maintenance_key=maintenance_key,metrics=metrics).serve_forever()
+    Server(('127.0.0.1',8090),keys,scheduler=Scheduler(usage=usage,maintenance_store=LeaseStore(Path(os.environ['MODEL_USAGE_PATH']).with_name('storage-maintenance.json')),metrics=metrics,keeper=ChatModelKeeper(CATALOG)),maintenance_key=maintenance_key,metrics=metrics).serve_forever()

@@ -78,7 +78,7 @@
     },
     {
       "path": "config/runtime-context-profiles.json",
-      "sha256": "1799165756c3241c5b6855cb6d722500d4a03e6fde63e4262aa4cd8bda65d1ec"
+      "sha256": "e4086df05272492e135a38aa6f2493918428f83ac6fe6aec1fc0ab71be0be53e"
     },
     {
       "path": "benchmarks/paperclip-context/results-8k-bounded-cache.json",
@@ -99,6 +99,10 @@
     {
       "path": "benchmarks/vision-evaluation/qwen-service-diagnostics.json",
       "sha256": "bd5989f1a34c7264ae9c7f798a2c76c88cfc0a76937f819ae4c72587a6f03e96"
+    },
+    {
+      "path": "benchmarks/chat-speed-20261129/results.json",
+      "sha256": "ff2b4381a5b4a47315b30a924d4b427baeafc9eedccc7e0f20c92c2652872e73"
     },
     {
       "path": "benchmarks/non-english/hu-round1/rankings.json",
@@ -140,55 +144,55 @@
             "paperclip": {
               "max_image_edge": 640,
               "num_ctx": 8192,
-              "num_batch": 128,
+              "num_batch": 256,
               "max_output_tokens": 1024,
               "timeout_seconds": 900,
-              "prompt_cache_mib": 128,
+              "prompt_cache_mib": 400,
               "context_checkpoints": 2
             },
             "classscout": {
               "max_image_edge": 640,
               "num_ctx": 8192,
-              "num_batch": 128,
+              "num_batch": 256,
               "max_output_tokens": 1024,
               "timeout_seconds": 900,
-              "prompt_cache_mib": 128,
+              "prompt_cache_mib": 400,
               "context_checkpoints": 2
             },
             "habigoal": {
               "max_image_edge": 640,
               "num_ctx": 8192,
-              "num_batch": 128,
+              "num_batch": 256,
               "max_output_tokens": 1024,
               "timeout_seconds": 900,
-              "prompt_cache_mib": 128,
+              "prompt_cache_mib": 400,
               "context_checkpoints": 2
             },
             "pandora": {
               "max_image_edge": 640,
               "num_ctx": 8192,
-              "num_batch": 128,
+              "num_batch": 256,
               "max_output_tokens": 1024,
               "timeout_seconds": 900,
-              "prompt_cache_mib": 128,
+              "prompt_cache_mib": 400,
               "context_checkpoints": 2
             },
             "management": {
               "max_image_edge": 640,
               "num_ctx": 8192,
-              "num_batch": 128,
+              "num_batch": 256,
               "max_output_tokens": 1024,
               "timeout_seconds": 900,
-              "prompt_cache_mib": 128,
+              "prompt_cache_mib": 400,
               "context_checkpoints": 2
             },
             "sportolok": {
               "max_image_edge": 640,
               "num_ctx": 8192,
-              "num_batch": 128,
+              "num_batch": 256,
               "max_output_tokens": 1024,
               "timeout_seconds": 900,
-              "prompt_cache_mib": 128,
+              "prompt_cache_mib": 400,
               "context_checkpoints": 2
             }
           },
@@ -3167,5 +3171,5 @@
       "text_chat": 8192
     }
   },
-  "policy_id": "76e6658170c6630b2565bb190ff0d921c10a27d0ba7d505a367c56ba64b3a193"
+  "policy_id": "09f3cd03c9955da798ba190735604ff904c92517f41eab237b56681fd5e3309e"
 }
