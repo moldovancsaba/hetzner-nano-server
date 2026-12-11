@@ -254,3 +254,17 @@ The owner said "Start step 4". Measured first: the chat model can only continue 
 **Not done:** a lighter model file (needs a download and a new quality test), a bigger server, and any change in ClassScout. The first request of a kind that is not in memory still takes about as long as before.
 
 **Rollback:** set `num_batch` back to 128 in `config/runtime-context-profiles.json`, regenerate with `scripts/promote_rankings.py --write`, set `LLAMA_ARG_CACHE_RAM` to 128 in `config/compose.yaml`, install, run `docker compose up -d` in `/opt/narimato-ai` while idle.
+
+## 2026-12-11: hourly request counts installed on the inference host
+The 3 December change to `gateway/metrics.py` (commit `98ce3cf`, issue #15) had been committed but never installed. Installed with `scripts/install_inference_host.py --apply --restart`; the gateway restarted at 09:42:42 UTC and the health check passed.
+
+**Before:** 200,000 event rows (the cap), 184,410 of them HTTP requests, the oldest 19.4 days old. **After, one test-marked question:** its 4 requests went into the hourly counts, only its 3 job events were stored one by one, `/v1/usage` answered, all 32 managed files match, the chat model stayed loaded and the monitor showed no alert. The monitor was not restarted: its alert rules do not read the request totals, and it loads the new file at its next start.
+
+**Not checked:** how far the window grows over the coming days, and the capacity trigger table was not recomputed. **Rollback:** put back `gateway/metrics.py` from `/root/narimato-install-backup-20261211T094240Z` and restart the gateway while idle; the old code ignores the new table.
+
+## 2026-12-11: one day of logs on the inference host too
+The owner said "Yes, trim them". [paperclip/log-retention.sh](../paperclip/log-retention.sh) was run on the inference host at 09:48 UTC; the system log had reached back to 26 October (354 MB, 11 MB after). Also removed: the chat model container's log (from 29 November), 41 download and install logs under `/opt`, and the saved kernel start-up messages (from 22 November). Kept: the usage records and one benchmark run log that belongs to its test results. Old configuration: `/root/log-config-before-24h.tgz`.
+
+**More was removed than "older than a day":** the first run also dropped the last day, because one journal file held old and new lines. The log builds up to a full day again by 12 December.
+
+**Checked:** a test-marked question was answered afterwards (6.3 s), the chat model stayed loaded, services are active, no monitor alert. `docker logs --tail` hung on the just-emptied container log until the container wrote again; the command was stopped and chats were not affected. A nightly rule for the kernel start-up messages was added on both hosts. **Not checked:** the first nightly rotation.

@@ -27,6 +27,10 @@ Owner policy confirmed 2026-10-27: **retain only curated, explicitly approved da
 
 Owner-authorized usage reporting now stores project/task/model identifiers, test/production purpose, normalized route/status/error codes and timings for 30 days, capped at 200,000 events and a 64 MiB database-page ceiling. It contains no payloads, answers, image hashes, job IDs, idempotency keys, IPs, raw URLs or credentials. This is separate from the model-retention ledger and training material. See [reporting and alert details](OBSERVABILITY.md). Email was explicitly deferred; in-chat alerts and the two host watchdogs are active.
 
+## Server logs
+
+Both hosts keep 24 hours of logs and no more (system log, text logs and container logs), set up by [paperclip/log-retention.sh](../paperclip/log-retention.sh). The CPU and memory samples of `sysstat` keep yesterday and today. The usage records above are not logs and keep their own 30 days. A fault can only be traced back one day, so read the logs soon after it happens.
+
 ## Client acknowledgement and deletion
 
 After consuming a result, call:

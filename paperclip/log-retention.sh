@@ -1,8 +1,11 @@
 #!/bin/sh
 # Keep 24 hours of server logs and no more. Run as root on the host; safe to run again.
+# Used on both hosts, research (Paperclip) and inference.
 #
 # The system journal keeps a rolling 24 hours (25 at most, because files close hourly).
 # Text logs and container logs are emptied every night, with no old copies.
+# A first run on a host can remove the journal's last day too: until then one journal file holds old and new lines.
+# `docker logs --tail` was seen to hang on a just-emptied container log; give it a `timeout`.
 set -eu
 
 saved=/root/log-config-before-24h.tgz
@@ -47,5 +50,17 @@ cat > /etc/logrotate.d/docker-containers <<'CONF'
     copytruncate
     missingok
     notifempty
+}
+CONF
+
+# The saved kernel start-up messages are rewritten at boot and by updates, with their own old copies.
+cat > /etc/logrotate.d/boot-messages <<'CONF'
+/var/log/dmesg {
+    daily
+    rotate 0
+    missingok
+    postrotate
+        rm -f /var/log/dmesg.[0-9] /var/log/dmesg.[0-9].gz
+    endscript
 }
 CONF
