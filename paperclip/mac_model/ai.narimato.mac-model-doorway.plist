@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>ai.narimato.mac-model-doorway</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Library/Developer/CommandLineTools/usr/bin/python3</string>
+    <string>/Users/Shared/Projects/hetzner/paperclip/mac_model/doorway.py</string>
+  </array>
+  <key>WorkingDirectory</key><string>/Users/Shared/Projects/hetzner/paperclip/mac_model</string>
+  <key>EnvironmentVariables</key><dict><key>PYTHONDONTWRITEBYTECODE</key><string>1</string></dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>10</integer>
+  <key>ProcessType</key><string>Background</string>
+  <key>StandardOutPath</key><string>/Users/chappie/Library/Logs/narimato-mac-model-doorway.log</string>
+  <key>StandardErrorPath</key><string>/Users/chappie/Library/Logs/narimato-mac-model-doorway.log</string>
+</dict>
+</plist>

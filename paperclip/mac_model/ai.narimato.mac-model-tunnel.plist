@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>ai.narimato.mac-model-tunnel</string>
+  <!-- One way only: it opens 127.0.0.1:11436 on the Paperclip host and leads it to the doorway on this Mac. The key
+       has no passphrase so that it can start unattended; the server account it opens can do nothing else
+       (mactunnel.sshd.conf). -F /dev/null and IdentityAgent=none keep every other key and setting out of it. -->
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/bin/ssh</string>
+    <string>-F</string><string>/dev/null</string>
+    <string>-N</string>
+    <string>-T</string>
+    <string>-i</string><string>/Users/chappie/.ssh/narimato_mac_model_tunnel</string>
+    <string>-o</string><string>IdentitiesOnly=yes</string>
+    <string>-o</string><string>IdentityAgent=none</string>
+    <string>-o</string><string>BatchMode=yes</string>
+    <string>-o</string><string>StrictHostKeyChecking=yes</string>
+    <string>-o</string><string>ExitOnForwardFailure=yes</string>
+    <string>-o</string><string>ConnectTimeout=20</string>
+    <string>-o</string><string>ServerAliveInterval=30</string>
+    <string>-o</string><string>ServerAliveCountMax=3</string>
+    <string>-R</string><string>127.0.0.1:11436:127.0.0.1:11436</string>
+    <string>mactunnel@2.29.113.132</string>
+  </array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>30</integer>
+  <key>ProcessType</key><string>Background</string>
+  <key>StandardOutPath</key><string>/Users/chappie/Library/Logs/narimato-mac-model-tunnel.log</string>
+  <key>StandardErrorPath</key><string>/Users/chappie/Library/Logs/narimato-mac-model-tunnel.log</string>
+</dict>
+</plist>
