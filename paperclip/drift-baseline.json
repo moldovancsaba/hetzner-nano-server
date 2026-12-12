@@ -25,11 +25,6 @@
    "repo": "ecb6b1d09b65713ff7f7fda40f146f13689431eef646fbb19c50af550ceac6a7",
    "server": null
   },
-  "paperclip/factory/segmind.py": {
-   "reason": "docstring and comment only; verified by syntax-tree comparison with the host copy",
-   "repo": "7ee34e605c30610f6fbe1109b363a452b319e086555d1ac823db32c7788a3a38",
-   "server": "ebe42d4d122c2614072229ac3a05ca61e860feabc2180c85bc4ece476c10bc18"
-  },
   "paperclip/factory/slg.py": {
    "reason": "comment only; verified by syntax-tree comparison with the host copy",
    "repo": "4d5656499dba3e2674a2737c0162ae0b0713124d6508b7cc9432802e2c5793be",

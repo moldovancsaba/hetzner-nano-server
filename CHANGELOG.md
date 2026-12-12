@@ -6,6 +6,12 @@ Covers history up to `67a9f91`. `python3 scripts/check_changelog.py` lists any l
 
 Sections used: **Added** (new capability), **Changed** (behaviour, policy or defaults), **Fixed** (a defect corrected), **Security**, **Operations** (deployment, hosts, retention), **Documentation**.
 
+## 2026-12-12
+
+### Changed
+
+- The metered Segmind lane may spend $16 per month and $0.60 per day (from $10 and $0.40), with 200 calls per day and 6,000 per month (from 150 and 3,000), so it runs through the whole day. The code ceiling for monthly calls rose from 3,000 to 6,000.
+
 ## 2026-11-29
 
 ### Changed

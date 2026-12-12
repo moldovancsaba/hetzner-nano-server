@@ -61,12 +61,12 @@
   "racket_enabled": true,
   "reliability_enabled": true,
   "remote_llm": {
-    "daily_calls": 150,
-    "daily_cost": 0.4,
+    "daily_calls": 200,
+    "daily_cost": 0.6,
     "enabled": true,
     "model": "gemini-3.8-flash",
-    "monthly_calls": 3000,
-    "monthly_cost": 10.0
+    "monthly_calls": 6000,
+    "monthly_cost": 16.0
   },
   "reviewer_user_id": "local-board",
   "sales": {

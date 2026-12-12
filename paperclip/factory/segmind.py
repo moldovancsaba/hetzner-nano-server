@@ -20,7 +20,7 @@ BRIEF_FIELDS=['borough','neighborhood','activity']
 TARGETS=['name','address','price','opening_hours']
 DEFAULTS={'model':'gemini-3.8-flash','effort':'low','daily_calls':40,'monthly_calls':600,'daily_cost':2.0,'monthly_cost':20.0,'call_cost_ceiling':0.10,'max_input_chars':24000}
 # Configuration can tighten these but never exceed them.
-HARD={'daily_calls':200,'monthly_calls':3000,'daily_cost':10.0,'monthly_cost':100.0,'call_cost_ceiling':0.5,'max_input_chars':60000}
+HARD={'daily_calls':200,'monthly_calls':6000,'daily_cost':10.0,'monthly_cost':100.0,'call_cost_ceiling':0.5,'max_input_chars':60000}
 FOREVER=4102444800.
 # Owner decision 2026-10-29: past 120% of the monthly cap the lane cools down until the next month.
 OVERSPEND=1.2
