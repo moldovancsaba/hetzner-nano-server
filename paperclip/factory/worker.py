@@ -62,7 +62,8 @@ def request_json(url,body=None,headers=None,method=None,timeout=25):
 
 class Board:
  def __init__(self,token,run):self.headers={'Authorization':'Bearer '+token,'X-Paperclip-Run-Id':run}
- def call(self,path,body=None,method=None):
+ def call(self,path,body=None,method=None,*,timeout=None):
+  if timeout is not None and (not isinstance(timeout,(int,float)) or not 0<timeout<=25):raise ValueError('Invalid native request timeout')
   creating=bool(body is not None and re.fullmatch(r'/companies/[^/]+/issues',path) and (method is None or method=='POST') and body.get('idempotencyKey'))
   # Native allowDuplicate disables broad 48-hour title dedup, while the exact idempotency key remains authoritative.
   if creating:body={**body,'allowDuplicate':True}
@@ -71,7 +72,7 @@ class Board:
   # beyond Postgres' one-second lock wait. Creating calls (comments, interactions, issues) are never retried here.
   for attempt in range(3 if method=='PATCH' else 1):
    try:
-    result=request_json(PAPERCLIP+path,body,self.headers,method);break
+    result=request_json(PAPERCLIP+path,body,self.headers,method,**({'timeout':timeout} if timeout is not None else {}));break
    except RuntimeError as error:
     if attempt==2 or method!='PATCH' or not re.match(r'Service returned HTTP (500|502|503|504):',str(error)):raise
     time.sleep(2+3*attempt)
@@ -503,4 +504,5 @@ if __name__=='__main__':
   destination=Path(sys.argv[2]);destination.touch(mode=0o600,exist_ok=False)
   with database() as original,sqlite3.connect(destination) as output:original.backup(output)
  else:
+  os.environ['NARIMATO_FACTORY_STARTED_AT']=now()
   initialize();ThreadingHTTPServer(('127.0.0.1',9089),Handler).serve_forever()

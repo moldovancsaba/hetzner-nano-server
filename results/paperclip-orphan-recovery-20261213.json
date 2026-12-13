@@ -1,0 +1,43 @@
+{
+  "checked_at": "2026-12-13T16:38:17.741001+00:00",
+  "scope": "factory interrupted-attempt recovery",
+  "local_tests": {
+    "factory_suite": 610,
+    "targeted_recovery_suite": 41
+  },
+  "server_tests": {
+    "targeted_recovery_suite": 41
+  },
+  "deployment": {
+    "code_matches_repository": true,
+    "canonical_unit": "narimato-factory.service",
+    "active": true,
+    "freezer_state": "running",
+    "startup_enabled": true,
+    "temporary_recovery_unit_removed": true,
+    "model_route_unchanged": true,
+    "source_and_publication_gates_unchanged": true
+  },
+  "reconciliation": {
+    "attempts": 6,
+    "independent_native_status": "failed",
+    "saved_packets_unchanged": true,
+    "saved_results_retained": true,
+    "business_write_replay": false,
+    "journal": "run_reconciliations"
+  },
+  "natural_coordinator": {
+    "completed_at": "2026-12-13T16:35:56.902000+00:00",
+    "reconciled": 0,
+    "unchecked": 0,
+    "pending_handoffs": 0,
+    "no_business_write_replay": true
+  },
+  "service_recovery": {
+    "issue": "inactive unit retained frozen manager state after idle replacement",
+    "endpoint_restored_using": "temporary unit with original identity, credentials and hardening",
+    "canonical_restoration": "temporary alias cleared inactive cached state; original unit restored; process-level idle handback",
+    "host_reboot": false
+  },
+  "limits": "A current-process attempt or unavailable/mismatched native run is never treated as interrupted."
+}

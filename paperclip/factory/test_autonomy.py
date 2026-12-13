@@ -1,10 +1,54 @@
 """Tests for autonomy: planning and delivery of one successor task for a blocked task, with idempotent keys,
 a three-successor lineage cap and eligibility limits; also company_ops dispatch batching and the
 rotation order of blocked-source rechecks."""
-import copy,json,time,unittest
+import copy,json,os,time,unittest
 from unittest.mock import Mock,patch
 import autonomy,worker,company_ops,catalog
 import test_operations
+class InterruptedRunTests(unittest.TestCase):
+ def setUp(self):
+  self.h=test_operations.OperationalTests();self.h.setUp();autonomy.initialize(worker.database)
+  self.config={'company_id':'company','agents':{'r':{'role':'research'}}}
+  self.boot='2026-12-13T16:00:00+00:00'
+  with worker.database() as db:db.execute('INSERT INTO runs VALUES(?,?,?,?,?,?,?,?,?)',('old-run','issue','r','research','running','{"saved":"receipt"}',None,'2026-12-01T00:00:00+00:00',None))
+  self.native={'id':'old-run','companyId':'company','agentId':'r','issueId':'issue','status':'failed'}
+  self.board=Mock();self.board.call.side_effect=lambda path,**kwargs:copy.deepcopy(self.native)
+ def tearDown(self):self.h.tearDown()
+ def reconcile(self):return autonomy.reconcile_interrupted_runs(self.board,self.config,worker.database,worker_started_at=self.boot)
+ def row(self):
+  with worker.database() as db:return dict(db.execute('SELECT * FROM runs WHERE id=?',('old-run',)).fetchone())
+ def test_prior_worker_and_exact_terminal_native_run_settle_once(self):
+  self.assertEqual(self.reconcile()['reconciled'],['old-run']);self.assertEqual(self.row()['status'],'failed')
+  self.assertEqual(self.row()['result'],'{"saved":"receipt"}');self.assertEqual(self.reconcile()['reconciled'],[])
+  with worker.database() as db:self.assertEqual(db.execute('SELECT count(*) FROM run_reconciliations').fetchone()[0],1)
+ def test_this_workers_run_is_untouched_even_when_native_has_ended(self):
+  with worker.database() as db:db.execute("UPDATE runs SET started_at='2026-12-13T16:01:00+00:00'")
+  self.assertEqual(self.reconcile()['reconciled'],[]);self.board.call.assert_not_called();self.assertEqual(self.row()['status'],'running')
+ def test_old_native_run_still_running_remains_unknown(self):
+  self.native['status']='running';self.assertEqual(self.reconcile()['unchecked'],1);self.assertEqual(self.row()['status'],'running')
+ def test_all_native_identities_must_match(self):
+  for field in ['id','companyId','agentId','issueId']:
+   with self.subTest(field=field):
+    original=self.native[field];self.native[field]='different';self.assertEqual(self.reconcile()['reconciled'],[]);self.native[field]=original
+  self.assertEqual(self.row()['status'],'running')
+ def test_failed_native_lookup_never_proves_interruption(self):
+  self.board.call.side_effect=RuntimeError('unavailable');self.assertEqual(self.reconcile()['unchecked'],1);self.assertEqual(self.row()['status'],'running')
+ def test_missing_or_unaware_boot_time_is_not_guessed(self):
+  with patch.dict(os.environ,{},clear=True):
+   self.assertEqual(autonomy.reconcile_interrupted_runs(self.board,self.config,worker.database)['reconciled'],[])
+  self.boot='2026-12-13T16:00:00';self.assertEqual(self.reconcile()['reconciled'],[]);self.board.call.assert_not_called()
+ def test_saved_write_packet_stays_protected(self):
+  with worker.database() as db:db.execute('CREATE TABLE engine_packets(issue_id TEXT,status TEXT)');db.execute("INSERT INTO engine_packets VALUES('issue','uncertain')")
+  self.reconcile();self.assertTrue(autonomy.protected(worker.database,{'id':'issue'}))
+  with worker.database() as db:self.assertEqual(db.execute('SELECT status FROM engine_packets').fetchone()[0],'uncertain')
+ def test_a_completed_result_cannot_be_overwritten_during_reconciliation(self):
+  def changed(path,**kwargs):
+   with worker.database() as db:db.execute("UPDATE runs SET status='completed'")
+   return self.native
+  self.board.call.side_effect=changed;self.assertEqual(self.reconcile()['reconciled'],[]);self.assertEqual(self.row()['status'],'completed')
+ def test_native_reads_have_a_small_explicit_timeout(self):
+  self.reconcile();self.assertLessEqual(self.board.call.call_args.kwargs['timeout'],5)
+
 class AutonomyTests(unittest.TestCase):
  def setUp(self):
   self.h=test_operations.OperationalTests();self.h.setUp();autonomy.initialize(worker.database)

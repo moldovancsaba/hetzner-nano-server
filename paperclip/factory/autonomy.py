@@ -1,5 +1,5 @@
 """Scheduled company recovery: durable handoffs, bounded successors, no write replay."""
-import json,time
+import datetime,json,os,time
 import catalog,company_ops,publishing
 READ_ROLES={'source_research':'research','source_quality':'quality','verify_catalog':'support','engine_candidate':'support','autonomous_coordination':'support'}
 # A released parser contract may earn one recheck per lineage, never one per tick.
@@ -12,9 +12,41 @@ def initialize(database):
  CREATE TABLE IF NOT EXISTS autonomous_recovery(request_key TEXT PRIMARY KEY,root_issue TEXT,source_issue TEXT,condition_hash TEXT,input_hash TEXT,body_json TEXT,status TEXT,target_issue TEXT,created_at REAL,next_at REAL,attempts INTEGER,error_category TEXT);
  CREATE TABLE IF NOT EXISTS native_recovery_checks(issue_id TEXT PRIMARY KEY,checked_at REAL,revision TEXT,execution_json TEXT);
  CREATE TABLE IF NOT EXISTS autonomy_ticks(id TEXT PRIMARY KEY,report_json TEXT,created_at REAL);
+ CREATE TABLE IF NOT EXISTS run_reconciliations(run_id TEXT PRIMARY KEY,native_status TEXT,checked_at REAL,worker_started_at TEXT);
  ''')
  with database() as db:
   if 'execution_json' not in {r[1] for r in db.execute('PRAGMA table_info(native_recovery_checks)')}:db.execute('ALTER TABLE native_recovery_checks ADD COLUMN execution_json TEXT')
+
+def reconcile_interrupted_runs(board,config,database,*,worker_started_at=None,clock=time.time):
+ """Only a prior worker's attempt with an exact terminal native execution can settle."""
+ initialize(database)
+ boundary=worker_started_at or os.environ.get('NARIMATO_FACTORY_STARTED_AT')
+ try:
+  boot=datetime.datetime.fromisoformat(boundary.replace('Z','+00:00'))
+  if boot.tzinfo is None:return {'reconciled':[],'unchecked':0}
+ except (AttributeError,TypeError,ValueError):return {'reconciled':[],'unchecked':0}
+ with database() as db:rows=[dict(r) for r in db.execute("SELECT id,issue_id,agent_id,started_at FROM runs WHERE status='running' ORDER BY started_at LIMIT 20")]
+ reconciled=[];unchecked=0;deadline=time.monotonic()+15
+ for row in rows:
+  remaining=deadline-time.monotonic()
+  if remaining<=0:break
+  if row['agent_id'] not in config.get('agents',{}):continue
+  try:
+   started=datetime.datetime.fromisoformat(row['started_at'].replace('Z','+00:00'))
+   if started.tzinfo is None or started>=boot:continue
+   native=board.call('/heartbeat-runs/'+row['id'],timeout=min(5,remaining))
+   if (native.get('id')!=row['id'] or native.get('companyId')!=config['company_id']
+       or native.get('agentId')!=row['agent_id'] or native.get('issueId')!=row['issue_id']
+       or native.get('status') not in TERMINAL_RUNS):
+    unchecked+=1;continue
+   at=clock()
+   with database() as db:
+    changed=db.execute("UPDATE runs SET status='failed',finished_at=COALESCE(finished_at,?),error=COALESCE(error,?) WHERE id=? AND status='running' AND started_at=?",
+     (datetime.datetime.fromtimestamp(at,datetime.timezone.utc).isoformat(),'Factory worker interrupted; native execution is '+native['status']+'. Saved effects require their existing reconciliation; no replay authorized.',row['id'],row['started_at'])).rowcount
+    if changed:db.execute('INSERT OR IGNORE INTO run_reconciliations VALUES(?,?,?,?)',(row['id'],native['status'],at,boundary))
+   if changed:reconciled.append(row['id'])
+  except (OSError,ValueError,TypeError,RuntimeError,KeyError):unchecked+=1
+ return {'reconciled':reconciled,'unchecked':unchecked}
 
 def protected(database,issue):
  with database() as db:
@@ -144,6 +176,7 @@ def deliver(board,config,database,clock=time.time):
 def run(issue,board,config,web,database,execution):
  if not config.get('reliability_enabled') or config['projects'].get(issue.get('projectId'))!='Factory Operations':raise ValueError('Autonomous coordination is not enabled in this project')
  initialize(database)
+ interrupted=reconcile_interrupted_runs(board,config,database)
  import source_exchange
  source_deadline=time.monotonic()+30
  source_exchange.coordinate(database,config.get('source_exchange',{}),board,config)
@@ -160,6 +193,7 @@ def run(issue,board,config,web,database,execution):
   queued=db.execute("SELECT count(*) FROM company_dispatch WHERE status='queued'").fetchone()[0]
   oldest=db.execute("SELECT min(created_at) FROM autonomous_recovery WHERE status IN ('queued','creating','delivered')").fetchone()[0]
  report={'checked_at':time.time(),'source_project_tasks':source_project_tasks,'packet_renewals':renewals,'search_contract_recoveries':search_recoveries,'handoffs_delivered':handoffs,'pending_handoffs':queued,'recovery':planning,'continuations':delivery,'oldest_recovery_wait_seconds':max(0,time.time()-oldest) if oldest else 0,'no_business_write_replay':True}
+ report['run_reconciliation']=interrupted
  with database() as db:db.execute('INSERT OR REPLACE INTO autonomy_ticks VALUES(?,?,?)',(issue['id'],json.dumps(report),time.time()))
  catalog.save_report(database,issue,'autonomous_coordination',report)
  return {'stage':'autonomous_coordination','entities':[],'final_status':'done','automatic_progress':True,'markdown':'Automatic coordination completed. Handoffs delivered: '+str(len(handoffs))+'. Remaining handoffs: '+str(queued)+'. Safe continuations: '+str(len(delivery['delivered']))+'. Fresh packet renewals: '+str(len(renewals['delivered']))+'. Corrected search tasks: '+str(len(search_recoveries))+'. Evidence holds and all protected write packets remain guarded.'}

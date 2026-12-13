@@ -9,6 +9,14 @@ class BoardRetryTests(unittest.TestCase):
     def board(self):
         return worker.Board('token', 'run-1')
 
+    def test_explicit_read_timeout_is_forwarded_without_changing_normal_calls(self):
+        with patch('worker.request_json', return_value={'ok': True}) as call:
+            self.board().call('/heartbeat-runs/run-1', timeout=3)
+        self.assertEqual(call.call_args.kwargs, {'timeout': 3})
+        for value in (0, 26, float('nan')):
+            with self.assertRaises(ValueError):
+                self.board().call('/heartbeat-runs/run-1', timeout=value)
+
     def test_a_patch_that_failed_with_500_is_retried_and_the_result_returned(self):
         outcomes = [RuntimeError('Service returned HTTP 500: {"error":"Internal server error"}'), {'status': 'done'}]
         with patch('worker.request_json', side_effect=outcomes) as call, patch('worker.time.sleep') as sleep:

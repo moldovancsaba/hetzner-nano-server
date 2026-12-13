@@ -6,6 +6,12 @@ Covers history up to `67a9f91`. `python3 scripts/check_changelog.py` lists any l
 
 Sections used: **Added** (new capability), **Changed** (behaviour, policy or defaults), **Fixed** (a defect corrected), **Security**, **Operations** (deployment, hosts, retention), **Documentation**.
 
+## 2026-12-13
+
+### Fixed
+
+- Paperclip's coordinator reconciles unfinished attempts left by a previous factory process only after the native run's exact company, agent, issue and terminal status are verified. Attempts from the current process and unavailable evidence remain untouched. Reconciliation is bounded and journalled; saved results and publication packets are preserved without replay.
+
 ## 2026-12-12
 
 ### Changed

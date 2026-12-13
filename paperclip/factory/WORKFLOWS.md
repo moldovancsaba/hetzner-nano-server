@@ -11,6 +11,22 @@ to receive a bounded continuation under the existing protected-packet and lineag
 Housing sale/rental URLs cannot establish venue identity or receive governed factory publication.
 These checks do not change routine schedules or the shared Playtomic collection frequency.
 
+The coordinator also reconciles old `running` attempt rows after a factory restart. The worker
+records its process start time; only earlier attempts with an exact terminal native execution
+can settle. Native reads share a short allowance, and unavailable or mismatched evidence stays
+unknown. `run_reconciliations` records the native status and worker boundary. This changes only
+attempt metadata, retains saved results and write packets, and authorizes no replay. Existing
+source-recovery eligibility, lineage limits and protected-packet checks still govern continuations.
+Rollback restores the previous worker/coordinator code; keep the journal and settled historical
+attempts rather than restoring false running states or replaying effects.
+
+For an idle deployment fence, pause the verified worker PID with process-level SIGSTOP, verify
+its start identity, one listener thread and no active attempts, and always resume it with SIGCONT.
+Do not terminate a process while its systemd unit is frozen: an exited process can leave an
+inactive unit with cached frozen state that rejects both start and thaw. The canonical startup
+unit, service identity, hardening, credentials and state directory must survive recovery. Any
+temporary recovery unit must be removed after the canonical service is healthy and enabled.
+
 All times use Europe/Budapest, including daylight saving changes. The values below are the production (growth mode) cadences from `workflows.json`; `workflows_setup.py` falls back to daily 08:00, daily 08:45 and Monday 08:30 for the first three when growth mode is off.
 
 | Work | Schedule | Employee | Output |
