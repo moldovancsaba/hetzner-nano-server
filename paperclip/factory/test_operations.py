@@ -41,6 +41,16 @@ class OperationalTests(unittest.TestCase):
   with self.assertRaises(ValueError):catalog.Catalog().page(0)
   for op in [{'resource':'provider','action':'delete','id':'prov-example','patch':{'phone':'2125550199'}},{'resource':'provider','action':'patch','id':'prov-example','patch':{'pricePerClass':0}}]:
    with self.assertRaises(ValueError):refresh.ContactUpdates().apply(op)
+ def test_hours_cannot_be_phone_and_written_numbers_normalize_without_guessing(self):
+  for value in ['3:00PM - 7:00PM Tues-Fri 9:30AM - 3:00PM Sat','2125550199 call us','003612345678','12345']:
+   self.assertIsNone(refresh.phone_value(value))
+  self.assertEqual(refresh.phone_value('(212) 555-0199'),'+12125550199')
+  self.assertEqual(refresh.phone_value('+36 1 234 5678'),'+3612345678')
+  with patch.dict('os.environ',{'CLASSSCOUT_INGEST_KEY':'fixture'}),patch('refresh.urllib.request.build_opener') as opener:
+   opener.return_value.open.return_value.__enter__.return_value.read.return_value=b'{"ok":true}'
+   refresh.ContactUpdates().apply({'resource':'provider','action':'patch','id':'prov-example','patch':{'phone':'(212) 555-0199'}})
+   request=opener.return_value.open.call_args.args[0]
+   self.assertEqual(json.loads(request.data)['operations'][0]['patch']['phone'],'+12125550199')
  def test_unapproved_correction_never_writes(self):
   s=self.scenario();self.assertEqual(self.run_refresh(s)['stage'],'awaiting_approval');self.assertEqual(self.run_refresh(s)['stage'],'awaiting_approval');s[4].apply.assert_not_called()
  def test_approved_correction_applies_once_and_checks_both_catalogs(self):

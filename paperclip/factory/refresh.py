@@ -6,6 +6,16 @@ import catalog,publishing,quality_gate,evidence
 
 def initialize(database):
  with database() as db:db.execute('''CREATE TABLE IF NOT EXISTS refresh_packets(packet_hash TEXT PRIMARY KEY,issue_id TEXT,provider_id TEXT,input_hash TEXT,status TEXT,body_json TEXT,proof_json TEXT,baseline_json TEXT,interaction_id TEXT,receipt_json TEXT,created_at REAL,error TEXT)''')
+def phone_value(value):
+ """Normalize a written international or domestic US phone; reject hours and prose."""
+ if not isinstance(value,str) or not re.fullmatch(r'\+?[0-9 ().-]+',value.strip()):return None
+ value=value.strip();digits=re.sub(r'\D','',value)
+ if value.startswith('+'):
+  return '+'+digits if re.fullmatch(r'[1-9][0-9]{7,14}',digits) else None
+ if len(digits)==10 and digits[0] in '23456789' and digits[3] in '23456789':return '+1'+digits
+ if len(digits)==11 and digits.startswith('1') and digits[1] in '23456789' and digits[4] in '23456789':return '+'+digits
+ return None
+
 def equal(key,a,b):
  if key=='phone':return re.sub(r'\D','',a or '')[-10:]==re.sub(r'\D','',b or '')[-10:]
  return (a or '').strip().casefold()==(b or '').strip().casefold()
@@ -23,7 +33,8 @@ class ContactUpdates:
   catalog.clean_id(operation['id']);patch=operation['patch']
   if not isinstance(patch,dict) or not patch or set(patch)-quality_gate.FIELDS:raise ValueError('Only phone and email can be corrected by this connector')
   for k,v in patch.items():
-   if not isinstance(v,str) or len(v)>(5000 if k in {'shortDescription','longDescription'} else 200) or (k=='email' and not re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+',v)) or (k=='phone' and not 7<=len(re.sub(r'\D','',v))<=16):raise ValueError('Invalid contact correction')
+   if not isinstance(v,str) or len(v)>(5000 if k in {'shortDescription','longDescription'} else 200) or (k=='email' and not re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+',v)) or (k=='phone' and phone_value(v) is None):raise ValueError('Invalid contact correction')
+  if 'phone' in patch:operation={**operation,'patch':{**patch,'phone':phone_value(patch['phone'])}}
   key=os.environ.get('CLASSSCOUT_INGEST_KEY')
   if not key:raise ValueError('ClassScout connection is unavailable')
   request=urllib.request.Request(publishing.ClassScout.BASE+'/api/ingest',data=json.dumps({'operations':[operation]}).encode(),headers={'Authorization':'Bearer '+key,'Content-Type':'application/json'})
@@ -47,6 +58,7 @@ def source_proof(id,draft,database,client,web,content=False):
   facts=[dict(r) for r in db.execute('SELECT field,value,quote FROM facts WHERE entity_id=?',(draft,))]
  if evidence.host(entity['source_url'])!=evidence.host(baseline.get('website') or ''):raise ValueError('Official source and catalog host do not match')
  page,valid,branch=evidence.branch_page(baseline,entity['source_url'],facts,web)
+ valid=[f for f in valid if f['field']!='phone' or phone_value(f['value']) is not None]
  patch={f['field']:f['value'] for f in valid if f['field'] in {'phone','email'} and not equal(f['field'],baseline.get(f['field']),f['value'])}
  if content:
   with database() as db:previous=[json.loads(r[0])['patch'] for r in db.execute("SELECT body_json FROM refresh_packets WHERE provider_id=? AND status='applied'",(id,))]

@@ -298,3 +298,6 @@ Combined views report verified operations without claiming every operation chang
 ### Causal delivery history and GDS company shell
 
 Added durable fair source allocation with one-fifth exploration, typed bounded causal snapshots and a GDS replacement for the company overview. Missing predecessor events cannot inflate outcome totals; matching readback requires fields and revision evidence. Browser checks cover disclosures, retained refresh focus and zero WCAG findings. Admission, claims and business imports remain off; no new schedule or paid call.
+
+- 2026-12-14: Recover stopped publication-queue scheduler tasks through the existing guarded successor ledger; preserve original conflicts and all uncertain write protection.
+- 2026-12-14: Reject opening-hours text as a phone correction and normalize written phone values before canonical ingest.

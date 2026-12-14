@@ -78,6 +78,24 @@ class AutonomyTests(unittest.TestCase):
    return copy.deepcopy(self.issues[id])
   raise ValueError(path)
  def plan(self):return autonomy.plan(list(self.issues.values()),self.board,self.config,worker.database)
+ def test_stopped_publication_scheduler_recovers_without_replaying_listing_effects(self):
+  self.issues['source']['description']='Factory workflow: publication_queue\nBounded existing draft scheduling'
+  self.issues['source']['executionBlocker']={'runId':'native-run','runStatus':'failed','cause':'legacy_execution_requires_reconciliation'}
+  with worker.database() as db:db.execute("UPDATE runs SET status='failed',error='Issue run ownership conflict' WHERE issue_id='source'")
+  self.assertEqual(len(self.plan()['planned']),1)
+  autonomy.deliver(self.board,self.config,worker.database)
+  self.assertEqual(self.creates[0]['assigneeAgentId'],'p')
+  self.assertIn('Factory workflow: publication_queue',self.creates[0]['description'])
+  self.assertEqual(self.plan()['planned'],[])
+ def test_publication_scheduler_with_saved_write_packet_never_earns_replay(self):
+  self.issues['source']['description']='Factory workflow: publication_queue'
+  self.issues['source']['executionBlocker']={'runId':'native-run','runStatus':'failed'}
+  with worker.database() as db:
+   db.execute("UPDATE runs SET status='failed' WHERE issue_id='source'")
+   autonomy.publishing.initialize(db)
+   db.execute("INSERT INTO publication_packets(packet_hash,issue_id,status) VALUES('packet','source','partial')")
+  self.assertEqual(self.plan()['planned'],[])
+  self.assertEqual(self.creates,[])
  def test_repeated_ticks_create_one_successor_and_handoff_history(self):
   for _ in range(3):self.plan();autonomy.deliver(self.board,self.config,worker.database)
   self.assertEqual(len(self.creates),1);self.assertEqual(self.issues['source']['status'],'blocked');self.assertNotIn('parentId',self.creates[0])
