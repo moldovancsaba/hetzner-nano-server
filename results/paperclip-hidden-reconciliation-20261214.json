@@ -1,0 +1,24 @@
+{
+  "applied": true,
+  "state": "healthy",
+  "config_unchanged": true,
+  "server_tests": "............................................................................\n----------------------------------------------------------------------\nRan 76 tests in 1.161s\n\nOK\n",
+  "files": {
+    "catalog.py": "f973bbd4c79380726a532357150c2d03be4e4b932ebd91f0492db08cd7a84754",
+    "company_ops.py": "39dfe382d8f40f8c578c25b744d57c95021a48a8068aed9227677f4a183dac21",
+    "refresh.py": "45fd0d5d3426566a13682b4b9b9cbe6da53242524fe4828e70a53bc5e616f158",
+    "autonomy.py": "64e75257096fe9715295b6db7db6758e40bab585462d84b3b8fc0a7cefde5e6f",
+    "test_operations.py": "cb1ae873be8fd80d4b2cc05fc6bf48348aabafabf59165e8e2d20226bb9d2494"
+  },
+  "local_factory_tests": 615,
+  "natural_coordinator_at": "2026-12-14T07:31:06.402468+00:00",
+  "natural_hidden_readback": {
+    "checked": 1,
+    "hidden_verified": 1
+  },
+  "publication_claim": false,
+  "write_replayed": false,
+  "pending_handoffs": 0,
+  "unchecked_interrupted_attempts": 0,
+  "native_comment_difference_preserved": true
+}

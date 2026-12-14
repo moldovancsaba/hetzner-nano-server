@@ -51,6 +51,26 @@ class OperationalTests(unittest.TestCase):
    refresh.ContactUpdates().apply({'resource':'provider','action':'patch','id':'prov-example','patch':{'phone':'(212) 555-0199'}})
    request=opener.return_value.open.call_args.args[0]
    self.assertEqual(json.loads(request.data)['operations'][0]['patch']['phone'],'+12125550199')
+ def test_hidden_correction_reconciles_exact_fields_without_public_or_write_calls(self):
+  refresh.initialize(worker.database)
+  body={'resource':'provider','action':'patch','id':'prov-example','patch':{'email':'info@example.org'}}
+  with worker.database() as db:db.execute("INSERT INTO refresh_packets(packet_hash,issue_id,provider_id,status,body_json,created_at) VALUES(?,?,?,?,?,?)",('packet','issue','prov-example','uncertain',json.dumps(body),0))
+  client=Mock();client.get.return_value={'id':'prov-example','email':'info@example.org','visibility':'hidden','owner_managed':False}
+  self.assertEqual(refresh.reconcile_hidden(worker.database,client,clock=lambda:100),{'checked':1,'hidden_verified':1})
+  self.assertEqual(refresh.reconcile_hidden(worker.database,client,clock=lambda:101),{'checked':0,'hidden_verified':0})
+  client.public_get.assert_not_called()
+  with worker.database() as db:row=db.execute("SELECT status,receipt_json FROM refresh_packets WHERE packet_hash='packet'").fetchone()
+  self.assertEqual(row['status'],'verified_hidden');self.assertFalse(json.loads(row['receipt_json'])['hiddenVerification']['write_replayed'])
+ def test_hidden_reconciliation_never_settles_mismatch_visible_owner_or_unavailable(self):
+  refresh.initialize(worker.database)
+  body={'resource':'provider','action':'patch','id':'prov-example','patch':{'email':'info@example.org'}}
+  with worker.database() as db:db.execute("INSERT INTO refresh_packets(packet_hash,issue_id,provider_id,status,body_json,created_at) VALUES(?,?,?,?,?,?)",('packet','issue','prov-example','uncertain',json.dumps(body),0))
+  for n,over in enumerate([{'email':'other@example.org'},{'visibility':'visible'},{'owner_managed':True},{'id':'wrong-id'}]):
+   client=Mock();client.get.return_value={'id':'prov-example','email':'info@example.org','visibility':'hidden','owner_managed':False,**over}
+   self.assertEqual(refresh.reconcile_hidden(worker.database,client,clock=lambda:n*4000+100)['hidden_verified'],0)
+  client=Mock();client.get.side_effect=TimeoutError()
+  self.assertEqual(refresh.reconcile_hidden(worker.database,client,clock=lambda:20000)['hidden_verified'],0)
+  with worker.database() as db:self.assertEqual(db.execute("SELECT status FROM refresh_packets WHERE packet_hash='packet'").fetchone()[0],'uncertain')
  def test_unapproved_correction_never_writes(self):
   s=self.scenario();self.assertEqual(self.run_refresh(s)['stage'],'awaiting_approval');self.assertEqual(self.run_refresh(s)['stage'],'awaiting_approval');s[4].apply.assert_not_called()
  def test_approved_correction_applies_once_and_checks_both_catalogs(self):

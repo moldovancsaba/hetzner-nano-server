@@ -301,3 +301,5 @@ Added durable fair source allocation with one-fifth exploration, typed bounded c
 
 - 2026-12-14: Recover stopped publication-queue scheduler tasks through the existing guarded successor ledger; preserve original conflicts and all uncertain write protection.
 - 2026-12-14: Reject opening-hours text as a phone correction and normalize written phone values before canonical ingest.
+
+- 2026-12-14: Reconcile exact stored correction fields on deliberately hidden providers without public-delivery attribution or write replay; preserve original packet protection.

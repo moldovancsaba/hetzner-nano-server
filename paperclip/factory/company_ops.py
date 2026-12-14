@@ -46,7 +46,7 @@ def unresolved(database,issue):
  with database() as db:
   for table in ['publication_packets','refresh_packets','program_packets','engine_packets','slg_packets']:
    if db.execute('SELECT 1 FROM sqlite_master WHERE name=?',(table,)).fetchone():
-    if db.execute('SELECT 1 FROM '+table+" WHERE issue_id=? AND status IN ('prepared','awaiting_approval','publishing','applying','submitting','uncertain','partial','published','applied')",(issue['id'],)).fetchone():return True
+    if db.execute('SELECT 1 FROM '+table+" WHERE issue_id=? AND status IN ('prepared','awaiting_approval','publishing','applying','submitting','uncertain','partial','published','applied','verified_hidden')",(issue['id'],)).fetchone():return True
  return False
 
 def reliability(issue,board,config,web,database):

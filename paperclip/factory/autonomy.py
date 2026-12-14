@@ -177,6 +177,8 @@ def run(issue,board,config,web,database,execution):
  if not config.get('reliability_enabled') or config['projects'].get(issue.get('projectId'))!='Factory Operations':raise ValueError('Autonomous coordination is not enabled in this project')
  initialize(database)
  interrupted=reconcile_interrupted_runs(board,config,database)
+ import refresh
+ hidden_readback=refresh.reconcile_hidden(database)
  import source_exchange
  source_deadline=time.monotonic()+30
  source_exchange.coordinate(database,config.get('source_exchange',{}),board,config)
@@ -194,6 +196,7 @@ def run(issue,board,config,web,database,execution):
   oldest=db.execute("SELECT min(created_at) FROM autonomous_recovery WHERE status IN ('queued','creating','delivered')").fetchone()[0]
  report={'checked_at':time.time(),'source_project_tasks':source_project_tasks,'packet_renewals':renewals,'search_contract_recoveries':search_recoveries,'handoffs_delivered':handoffs,'pending_handoffs':queued,'recovery':planning,'continuations':delivery,'oldest_recovery_wait_seconds':max(0,time.time()-oldest) if oldest else 0,'no_business_write_replay':True}
  report['run_reconciliation']=interrupted
+ report['hidden_refresh_readback']=hidden_readback
  with database() as db:db.execute('INSERT OR REPLACE INTO autonomy_ticks VALUES(?,?,?)',(issue['id'],json.dumps(report),time.time()))
  catalog.save_report(database,issue,'autonomous_coordination',report)
  return {'stage':'autonomous_coordination','entities':[],'final_status':'done','automatic_progress':True,'markdown':'Automatic coordination completed. Handoffs delivered: '+str(len(handoffs))+'. Remaining handoffs: '+str(queued)+'. Safe continuations: '+str(len(delivery['delivered']))+'. Fresh packet renewals: '+str(len(renewals['delivered']))+'. Corrected search tasks: '+str(len(search_recoveries))+'. Evidence holds and all protected write packets remain guarded.'}

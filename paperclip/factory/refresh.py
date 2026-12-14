@@ -6,6 +6,31 @@ import catalog,publishing,quality_gate,evidence
 
 def initialize(database):
  with database() as db:db.execute('''CREATE TABLE IF NOT EXISTS refresh_packets(packet_hash TEXT PRIMARY KEY,issue_id TEXT,provider_id TEXT,input_hash TEXT,status TEXT,body_json TEXT,proof_json TEXT,baseline_json TEXT,interaction_id TEXT,receipt_json TEXT,created_at REAL,error TEXT)''')
+def reconcile_hidden(database,client=None,clock=time.time):
+ """Settle a stored hidden result by exact readback without another destination write."""
+ initialize(database)
+ with database() as db:
+  db.execute('CREATE TABLE IF NOT EXISTS refresh_readbacks(packet_hash TEXT PRIMARY KEY,checked_at REAL,outcome TEXT)')
+  row=db.execute("SELECT p.* FROM refresh_packets p LEFT JOIN refresh_readbacks r ON r.packet_hash=p.packet_hash WHERE p.status IN ('uncertain','partial') AND (r.checked_at IS NULL OR r.checked_at<?) ORDER BY p.created_at LIMIT 1",(clock()-3600,)).fetchone()
+ if not row:return {'checked':0,'hidden_verified':0}
+ packet=dict(row);outcome='not_checked';hidden=False
+ try:
+  body=json.loads(packet['body_json']);patch=body['patch']
+  if body.get('id')!=packet['provider_id'] or body.get('action')!='patch' or body.get('resource')!='provider' or not patch or set(patch)-quality_gate.FIELDS:raise ValueError('Invalid original correction')
+  current=(client or catalog.Catalog()).get(packet['provider_id'])
+  hidden=(current.get('id')==packet['provider_id'] and current.get('visibility')=='hidden'
+          and not current.get('owner_managed') and all(equal(k,current.get(k),v) for k,v in patch.items()))
+  outcome='private_fields_verified_hidden' if hidden else 'private_read_requires_review'
+  if hidden:
+   receipt=json.loads(packet.get('receipt_json') or '{}')
+   receipt['hiddenVerification']={'private_verified':True,'public_verified':False,'visibility':'hidden','checked_at':clock(),'provider_id':packet['provider_id'],'fields':sorted(patch),'write_replayed':False}
+   with database() as db:
+    changed=db.execute("UPDATE refresh_packets SET status='verified_hidden',receipt_json=? WHERE packet_hash=? AND status=? AND body_json=?",(json.dumps(receipt),packet['packet_hash'],packet['status'],packet['body_json'])).rowcount
+   hidden=bool(changed)
+ except (OSError,ValueError,TypeError,RuntimeError,KeyError):pass
+ with database() as db:db.execute('INSERT OR REPLACE INTO refresh_readbacks VALUES(?,?,?)',(packet['packet_hash'],clock(),outcome))
+ return {'checked':1,'hidden_verified':int(hidden)}
+
 def phone_value(value):
  """Normalize a written international or domestic US phone; reject hours and prose."""
  if not isinstance(value,str) or not re.fullmatch(r'\+?[0-9 ().-]+',value.strip()):return None
@@ -52,6 +77,7 @@ def baseline_matches(current,baseline):
 def source_proof(id,draft,database,client,web,content=False):
  baseline=client.get(id)
  if baseline['owner_managed']:raise ValueError('This listing is owner-managed; use its existing owner review workflow')
+ if baseline.get('visibility')=='hidden':raise ValueError('Listing is intentionally hidden; no new correction or public delivery is attempted')
  with database() as db:
   entity=db.execute('SELECT * FROM entities WHERE id=? AND brand=?',(draft,'ClassScout')).fetchone()
   if not entity or entity['status']!='ready_for_human_review':raise ValueError('A current source draft must pass quality review first')
@@ -74,9 +100,10 @@ def run(issue,board,config,web,database,execution,client=None,writer=None):
  ih=publishing.sha({'description':issue.get('description'),'title':issue['title'],'project':issue['projectId']})
  with database() as db:
   row=db.execute('SELECT * FROM refresh_packets WHERE issue_id=? ORDER BY created_at DESC LIMIT 1',(issue['id'],)).fetchone();packet=dict(row) if row else None
-  other=db.execute("SELECT issue_id,status FROM refresh_packets WHERE provider_id=? AND issue_id<>? AND status IN ('prepared','awaiting_approval','applying','uncertain','partial')",(id,issue['id'])).fetchone()
+  other=db.execute("SELECT issue_id,status FROM refresh_packets WHERE provider_id=? AND issue_id<>? AND status IN ('prepared','awaiting_approval','applying','uncertain','partial','verified_hidden')",(id,issue['id'])).fetchone()
  if packet and packet['status']=='superseded':raise ValueError('This unsubmitted packet was superseded by fresh preparation; follow its renewal receipt')
  if other:raise ValueError('Another unresolved correction already exists for this listing; inspect task '+other['issue_id'])
+ if packet and packet['status']=='verified_hidden':return {'stage':'refresh_hidden','entities':[],'markdown':'Original correction fields match the private record. The listing is intentionally hidden; no public delivery or repeated write is claimed.','final_status':'done','automatic_progress':True}
  if packet and packet['status'] in {'applying','uncertain','partial'}:raise ValueError('A previous correction has an unresolved outcome. Inspect the catalog and receipt; it will not be sent again.')
  if packet and packet['status']=='applied':return {'stage':'refresh_applied','entities':[],'markdown':'The contact/content update was already applied and verified. It was not sent again.','final_status':'done','automatic_write':automatic}
  if packet and packet['input_hash']!=ih:raise ValueError('The correction brief changed. Reject or reconcile the existing packet before preparing a fresh correction.')
