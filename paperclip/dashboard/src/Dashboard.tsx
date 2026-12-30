@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { readBoundedJSON } from './data';
-import { Anchor, BodyText, Box, Container, Group, PageTitle, SectionTitle, SemanticButton, SimpleDataTable, Stack, StateBlock } from '@sovereignsquad/gds/client';
+import { Anchor, BodyText, Box, Container, Group, InlineAlert, PageTitle, SectionTitle, SemanticButton, SimpleDataTable, Stack, StateBlock } from '@sovereignsquad/gds/client';
 
 const phases: Record<string, string> = { source_offered: 'Source offered', source_expired: 'Source offer expired', source_refused: 'Source offer refused', intake_received: 'Intake saved', queued: 'Queued', checked: 'Checked', not_checked: 'Not checked', rejected: 'Rejected', submission_accepted: 'Operation accepted', uncertain: 'Uncertain outcome', gap_report: 'Evidence gap reported', delivery_readback: 'Destination readback', feedback_waiting: 'Feedback awaiting earlier evidence' };
 type Observation = { id: string; occurred_at: string; phase: string; reference: string; reason_code: string | null; qualified: boolean | null; publication: string | null; readback_result: string | null };
@@ -91,7 +91,7 @@ export function Dashboard() {
       <Stack gap="lg">
         <Group justify="space-between"><SectionTitle>Delivery overview</SectionTitle><SemanticButton action="refresh" aria-label="Refresh results" onClick={() => { if (!loading) void refresh(); }} aria-busy={loading} aria-disabled={loading} /></Group>
         <Box role="status" aria-live="polite" aria-atomic="true"><BodyText>{loading ? 'Loading results…' : error ? 'Results could not be refreshed.' : updated ? 'Results updated.' : 'Results have not been loaded.'}</BodyText></Box>
-        {error && <Box role="alert"><StateBlock variant="error" title="Results unavailable" /><BodyText>{error}</BodyText></Box>}
+        {error && <InlineAlert severity="error" title="Results unavailable" message={error} />}
         {data && <BodyText>Snapshot {date(data.as_of)} Budapest. Observations were received during the last 24 hours. {data.coverage === 'partial' ? 'Coverage is partial; unmeasured values are shown explicitly.' : 'Coverage is complete.'} {stale ? 'This snapshot is stale.' : ''} Shared outcomes are counted once. Verified public listings describe observations during this period.</BodyText>}
         {stale && <StateBlock variant="empty" title="Older results" />}
         {loading && !data ? <StateBlock variant="loading" title="Loading results" /> : <SimpleDataTable rows={rows} getRowKey={(row) => row.key} emptyTitle="No enrolled client results" emptyDescription="" columns={[

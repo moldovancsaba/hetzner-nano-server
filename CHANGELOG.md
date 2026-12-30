@@ -6,6 +6,18 @@ Covers history up to `67a9f91`. `python3 scripts/check_changelog.py` lists any l
 
 Sections used: **Added** (new capability), **Changed** (behaviour, policy or defaults), **Fixed** (a defect corrected), **Security**, **Operations** (deployment, hosts, retention), **Documentation**.
 
+## 2026-12-30
+
+### Changed
+
+- The exchange and company dashboards use General Design System 7.18.0 from npmjs, so installing them needs no registry token any more. A failed refresh shows the design system's inline alert.
+- The Paperclip sign-in page is generated from design system components, and the refused state is its own file, `paperclip/login-refused.html`. Not on the host yet: install both pages before `gate.py` ([release order](paperclip/README.md#drift-check-host-against-repository)).
+- `npm run check` in `paperclip/dashboard` runs the build, the generated-page comparison, the design system compliance check and the browser tests.
+
+### Security
+
+- The dashboard's development packages have no known vulnerabilities (`npm audit`); unused test packages with a critical advisory were removed.
+
 ## 2026-12-13
 
 ### Fixed

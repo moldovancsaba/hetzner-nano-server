@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "gdsVersion": "7.18.0",
+  "productArchetype": "admin",
+  "supportedEntryPoints": ["@sovereignsquad/gds/client"],
+  "requiredContracts": ["SimpleDataTable", "StateBlock", "SemanticButton"],
+  "localAdapters": [],
+  "approvedExceptions": [],
+  "compliance": {
+    "documentationPaths": ["README.md"],
+    "protectedSurfacePaths": ["src"],
+    "ignorePaths": ["tests/**"],
+    "strictMode": true
+  },
+  "migrationStatus": "governed",
+  "owner": "hetzner-nano-server",
+  "lastReviewedAt": "2026-12-30"
+}

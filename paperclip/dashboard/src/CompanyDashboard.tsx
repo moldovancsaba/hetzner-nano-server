@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Accordion, Anchor, BodyText, Box, Container, Group, PageTitle, SectionTitle, SemanticButton, SimpleDataTable, Stack, StateBlock } from '@sovereignsquad/gds/client';
+import { Accordion, Anchor, BodyText, Box, Container, Group, InlineAlert, PageTitle, SectionTitle, SemanticButton, SimpleDataTable, Stack, StateBlock } from '@sovereignsquad/gds/client';
 import { internalLink, list, metric, object, readBoundedJSON, text, time } from './data';
 
 type Row = Record<string, unknown>;
@@ -55,7 +55,7 @@ export function CompanyDashboard() {
     <Box component="main" id="company-results" tabIndex={-1} aria-busy={loading}><Stack gap="xl">
       <Group justify="space-between"><SectionTitle>Company results</SectionTitle><SemanticButton action="refresh" aria-label="Refresh company results" aria-busy={loading} aria-disabled={loading} onClick={() => { if (!loading) void refresh(); }} /></Group>
       <Box role="status" aria-live="polite" aria-atomic="true"><BodyText>{loading ? 'Loading company results…' : error ? 'Company results could not be refreshed.' : data ? 'Company results updated.' : 'Company results have not been loaded.'}</BodyText></Box>
-      {error && <Box role="alert"><StateBlock variant="error" title="Results unavailable" /><BodyText>{error}</BodyText></Box>}
+      {error && <InlineAlert severity="error" title="Results unavailable" message={error} />}
       {!data && !loading && !error && <StateBlock variant="empty" title="No company results" />}
       {data && <><BodyText>Updated {time(data.updated_at)} Budapest. {data.mode}. {stale ? 'This snapshot is stale. ' : ''}Native company results are cumulative unless a period is shown. Exchange-attributed results are reported separately and must not be added to these totals.</BodyText>
       <Metrics title="Native Paperclip results" rows={[[ 'Published ClassScout listings', metric(f.published)],['Verified ClassScout updates',metric(f.updates_verified)],['Research drafts',metric(f.research_drafts)],['Identity source-checked',metric(f.source_checked)],['Missing evidence',metric(f.needs_evidence)],['Uncertain writes',metric(f.writes_uncertain)],['Tasks working now',metric(taskCounts.in_progress)],['Blocked tasks',metric(taskCounts.blocked)],['Official fields recovered',metric(recovery.fields_recovered)],['Recovery drafts examined',metric(recovery.attempts)]]} description="Source identity checks are one stage. Only confirmed publication is counted as a published listing." />

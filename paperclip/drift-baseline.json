@@ -31,14 +31,24 @@
    "server": "9c9073b7b4562ef20265c964f88023043f765fb7fbb32247559a4a32a3d726cc"
   },
   "paperclip/gate.py": {
-   "reason": "comment only; verified by syntax-tree comparison with the host copy",
-   "repo": "c7986d8c3964ad68decc07a4610d9b2ec9635fc4a530c0d0b9fd9428b1a33efe",
+   "reason": "waiting for release: the refused sign-in page is its own file; install login.html and login-refused.html first",
+   "repo": "8ca320f47e42f8646352504f8355adae9a0b5797674079d711ab78f244cd3922",
    "server": "bcf658b39d1647a2dfbb6601a41a1ae5141329ef82cca49ab3c9aaa23824b37f"
   },
   "paperclip/local-ai.json": {
    "reason": "status wording of agent_status only",
    "repo": "8c86b50d05561dbc6f7421d3ba569d9c62b7bfa653c72aa1912c828138901338",
    "server": "6b21b92d5337ad7485d87483a4db02ec92cb5d39bab5064a51f62d52861d8678"
+  },
+  "paperclip/login-refused.html": {
+   "reason": "waiting for release: new page the gate needs at start",
+   "repo": "611782f0af6e106d5aa5bdbae49972b1f628c1f19d22293668d4ea09b9ccaad2",
+   "server": null
+  },
+  "paperclip/login.html": {
+   "reason": "waiting for release: page generated from the design system; host hash is the previous repository copy",
+   "repo": "7bd432cfb1332ee20565f0114c50e91189d9260845e4eca58e118f5345803c55",
+   "server": "cbcbacdf2b4a18fe65489e5fa9b94d8b2b7ec248c3e8800f255b3b76dda2158c"
   }
  },
  "ignored_json_keys": {

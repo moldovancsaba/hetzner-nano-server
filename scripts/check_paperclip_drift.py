@@ -17,9 +17,9 @@ import argparse,hashlib,json,os,pathlib,re,shlex,subprocess,sys
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 BASELINE=ROOT/'paperclip/drift-baseline.json'
 HOST='root@2.29.113.132'
-# Files of paperclip/ that are installed in /opt/narimato-paperclip, and the two the access gate lives in.
+# Files of paperclip/ that are installed in /opt/narimato-paperclip, and the three the access gate lives in.
 TOP={n:n for n in ('backup.py','backup_retention.py','restore-drill.py','scheduled-backup.py','archive_snapshot.py','snapshot.sh','configure-slg.py','compose.yaml','company.json','local-ai.json','image-metadata.json')}
-TOP.update({'gate.py':'access/gate.py','login.html':'access/login.html'})
+TOP.update({'gate.py':'access/gate.py','login.html':'access/login.html','login-refused.html':'access/login-refused.html'})
 # Runtime files of the source exchange at its top level; ops/ and the *-verification.json evidence are repository-only.
 EXCHANGE_TOP={'config.example.json','openapi.json','release-manifest.json','requirements-runtime.txt','acceptance-scenarios.json','examples.json','planning-validation.json'}
 UNITS={'paperclip/factory/narimato-factory.service':'narimato-factory.service','paperclip/paperclip-access.service':'paperclip-access.service','paperclip/integration/source-exchange.service':'source-exchange.service','config/narimato-external-watchdog.service':'narimato-external-watchdog.service'}

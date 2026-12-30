@@ -8,6 +8,7 @@ PASSWORD_HASH = os.environ['ACCESS_PASSWORD_HASH']
 SIGNING_KEY = os.environ['ACCESS_SIGNING_KEY'].encode()
 COOKIE = '__Host-paperclip_access'
 PAGE = Path(__file__).with_name('login.html').read_text()
+REFUSED = Path(__file__).with_name('login-refused.html').read_text()
 ATTEMPTS = collections.OrderedDict()
 TTL = 30 * 86400
 
@@ -48,7 +49,7 @@ async def login(request):
     password = str(data.get('secret', '')).strip()
     if not hmac.compare_digest(hashlib.sha256(password.encode()).hexdigest(), PASSWORD_HASH):
         await asyncio.sleep(.6)
-        return web.Response(status=401, text=PAGE.replace('</form>', '<p class="note" role="alert">That is not the secret.</p></form>'), content_type='text/html')
+        return web.Response(status=401, text=REFUSED, content_type='text/html')
     ATTEMPTS.pop(ip, None)
     payload = str(int(time.time()) + TTL) + '.' + secrets.token_hex(24)
     token = payload + '.' + hmac.new(SIGNING_KEY, payload.encode(), hashlib.sha256).hexdigest()
