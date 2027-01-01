@@ -276,6 +276,13 @@ The owner answered "Yes Please" to putting them on the server. Installed from co
 
 **Dashboards after sign-in:** nobody signed in during the release; the nine browser tests pass on the same files. The owner was then asked whether the live dashboards look right and answered "Yes". After that the five older asset files were deleted from `/opt/source-exchange/dashboard/assets`; they are in the backup.
 
-**Drift check after the release:** every released file the check covers is the same on both sides. It still fails on three factory files this release did not touch: `catalog.py` (host copy of 14 December, recorded difference outdated), `net.py` (host copy of 28 October, older than the repository) and `playtomic_work.py` (not on the host). They need a review of their own. Reviewed the same day: `catalog.py` differs only in a comment; `playtomic_work.py` is installed and equal in `/opt/narimato-playtomic`, where the check did not look and now does; `net.py` is a real difference, the 23 November page-reader fix that the factory never received. It waits for a release.
+**Drift check after the release:** every released file the check covers is the same on both sides. It still fails on three factory files this release did not touch: `catalog.py` (host copy of 14 December, recorded difference outdated), `net.py` (host copy of 28 October, older than the repository) and `playtomic_work.py` (not on the host). They need a review of their own. Reviewed the same day: `catalog.py` differs only in a comment; `playtomic_work.py` is installed and equal in `/opt/narimato-playtomic`, where the check did not look and now does; `net.py` is a real difference, the 23 November page-reader fix that the factory never received. It was installed later that day (next entry).
 
 **Rollback:** copy `access/gate.py` and `access/login.html` from `/root/backups/paperclip-pages-20270101` back to `/opt/narimato-paperclip/access` and restart `paperclip-access`; copy `dashboard/assets/` and then `dashboard/index.html` back to `/opt/source-exchange/dashboard`.
+
+## 2027-01-01: page-reader fix installed in the research factory
+The owner said "Yes, install the fix and merge". The factory's `net.py` still failed with an `AttributeError` on a page with an empty `<meta property>`, `<meta name>` or `<script type>` attribute; the Playtomic job got the fix on 23 November. Both versions were tried on such tags: the old one fails, the new one reads them. All 615 factory tests pass.
+
+Installed at 13:16:25 UTC, after the one running task had finished and the factory was idle; `narimato-factory` restarted once, answers its health check and logged no error at start. How many pages the old version had failed on was not counted.
+
+**Rollback:** copy `/root/backups/factory-net-20270101/net.py` to `/opt/narimato-factory/net.py` and restart `narimato-factory` while idle.

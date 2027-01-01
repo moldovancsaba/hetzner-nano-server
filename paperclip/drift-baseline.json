@@ -20,11 +20,6 @@
    "repo": "efee249b9cd327df5178459fa3d73cbfc7000aeb7ba4507acec6b3939366faac",
    "server": "f973bbd4c79380726a532357150c2d03be4e4b932ebd91f0492db08cd7a84754"
   },
-  "paperclip/factory/net.py": {
-   "reason": "waiting for release: the factory still reads pages with the old parser, which fails on an empty meta or script attribute; fixed for the Playtomic job on 2026-11-23",
-   "repo": "c2ea360127adf01739d2253ae4817d4a21e5bc99de91ad7123f73258205fbc13",
-   "server": "f56a07122358a08e7323b9ab097c4cec4a3a5b73e4b65ee81041364cb49b16f7"
-  },
   "paperclip/factory/publishing-canonical-gate.json": {
    "reason": "evidence record; never deployed to the factory host",
    "repo": "ecb6b1d09b65713ff7f7fda40f146f13689431eef646fbb19c50af550ceac6a7",
