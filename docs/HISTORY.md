@@ -288,7 +288,7 @@ Installed at 13:16:25 UTC, after the one running task had finished and the facto
 **Rollback:** copy `/root/backups/factory-net-20270101/net.py` to `/opt/narimato-factory/net.py` and restart `narimato-factory` while idle.
 
 ## 2027-01-01: why finished factory tasks ended up blocked, and the fix
-**Problem:** about 10 of some 950 runs a day failed at the very end. Paperclip answered the closing update with HTTP 500 and the factory's retry with 409 "Issue run ownership conflict"; the task stayed `blocked` with the agent. Since 18 December 163 tasks are in that state; most are repeats of routine work, at least ten are one-off checks.
+**Problem:** about 10 of some 950 runs a day failed at the very end. Paperclip answered the closing update with HTTP 500 and the factory's retry with 409 "Issue run ownership conflict"; the task stayed `blocked` with the agent. 254 tasks were left in that state between 1 November and the fix (an earlier count of 163 covered only the time since 18 December).
 
 **Cause:** the closing update also unassigned the agent whose run was still active. Paperclip then stops that run: it ends the bridge process first and afterwards locks the task and then the run. The ended process lets the same run finish in parallel, and that insert into `workspace_operations` locks the run and then the task. Each waits for the other until the one-second lock limit. The lock view of a separate copy showed exactly this pair. The retry added on 2026-11-06 cannot help, because the run has lost the task by then. The database pool is not the cause: 92 of 145 live failures happened with one factory run active.
 
@@ -308,3 +308,10 @@ All 240 tasks of the new code ended with the reviewer and in the right status. A
 **Installed** at 19:24:49 UTC after the owner's "Yes", from commit `c332f34`, while the factory was idle; `narimato-factory` restarted once, answers its health check and logged no error. The first four real runs all ended as `succeeded` in Paperclip: two `done` tasks went to the reviewer, and two evidence holds stayed with their agent as designed. Four runs cannot show the new failure rate; compare it after a few days. The tasks already blocked are untouched.
 
 **Rollback:** copy `/root/backups/factory-handoff-20270101/worker.py` to `/opt/narimato-factory/worker.py` and restart `narimato-factory` while idle.
+
+## 2027-01-01: review of the 254 tasks the hand-off fault left blocked
+Read only; no task was changed. **137 routine tasks:** every one of the 14 routines has completed since its newest blocked task. **117 one-off tasks:** each had saved its result before the closing update failed (37 quality reviews, 38 publication or contact checks, 21 searches, 17 research drafts, 4 support tasks), so nothing has to be redone. Three of the support tasks (NAR-37621, NAR-54225, NAR-55953) were meant to be held for a missing venue address and stay blocked. The other 251 can be closed; that waits for the owner.
+
+**Mistake during the review:** at 20:47:41 UTC a stop command for the review script matched `worker.py` too and stopped `narimato-factory`, `jev-evidence`, `jev-hitl` and `jev-review-broker`. All four were started again at 20:48:14 (33 seconds). No factory run was active and none failed. Stop a helper by its process number, never by a name pattern.
+
+**Reading comments is expensive:** `/api/issues/<id>/comments` took 6 to 15 seconds per task on the host; `/activity` carries the same result snippet in at most 1.5 seconds.
