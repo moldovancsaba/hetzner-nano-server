@@ -47,12 +47,12 @@
   },
   "paperclip/login-refused.html": {
    "reason": "waiting for release: new page the gate needs at start",
-   "repo": "a6884eedfdbc7abc60eab332471b004516e2bfebbcccb997b6b2f4db83c77dfc",
+   "repo": "e15a824ffad7320aff93026616c3d9c491fd5bf37d9cd0809a6f2013af765032",
    "server": null
   },
   "paperclip/login.html": {
    "reason": "waiting for release: page generated from the design system; host hash is the previous repository copy",
-   "repo": "838754f1dfccc6f9d5cad109d2acf7fdade3c26fba1374afc8dde3a4f5ddcd85",
+   "repo": "be2656f37d50d790d62ee60873beeec05d91f8d65a882abb2f7d3bbe46bdb8a5",
    "server": "cbcbacdf2b4a18fe65489e5fa9b94d8b2b7ec248c3e8800f255b3b76dda2158c"
   }
  },

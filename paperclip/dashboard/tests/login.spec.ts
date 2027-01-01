@@ -29,6 +29,8 @@ for (const [name, refused] of [['login.html', false], ['login-refused.html', tru
     expect([...new Set(loaded)].sort()).toEqual([`/_access/${font}`, '/_access/login']);
     const card = (await page.locator('.gds-card').boundingBox())!;
     expect(Math.abs(card.y + card.height / 2 - 320)).toBeLessThanOrEqual(2);
+    const radius = (role: 'button' | 'textbox') => (role === 'button' ? page.getByRole('button', { name: 'Open' }) : page.getByLabel('Secret')).evaluate(node => getComputedStyle(node).borderRadius);
+    expect([await radius('button'), await radius('textbox')]).toEqual(['8px', '8px']);
     const violations = await page.evaluate(async source => {
       (0, eval)(source);
       return (await (window as unknown as { axe: { run: (v: unknown, o: unknown) => Promise<{ violations: { id: string }[] }> } }).axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa'] } })).violations.map(v => v.id);

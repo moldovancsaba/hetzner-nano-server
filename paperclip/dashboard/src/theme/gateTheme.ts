@@ -1,6 +1,6 @@
 import { createPublicBrandTheme } from '@sovereignsquad/gds/client';
 
-// The access gate's look: a near-black pill button on a light grey page.
+// The access gate's look: a near-black button on a light grey page. Corners are the GDS default, as on the dashboards.
 const page = 'var(--mantine-color-gray-0)';
 
 export const gateTheme = createPublicBrandTheme({
@@ -8,6 +8,5 @@ export const gateTheme = createPublicBrandTheme({
     other: { gdsCssVariables: { '--gds-neutral-page': page, '--gds-bg-page': page, '--gds-bg-canvas': page, '--gds-neutral-panel': 'var(--mantine-color-white)' } },
     primaryColor: 'dark',
     primaryShade: 9,
-    components: { Button: { defaultProps: { radius: 'var(--gds-radius-pill)' } } },
   },
 });
