@@ -23,6 +23,8 @@ TOP.update({'gate.py':'access/gate.py','login.html':'access/login.html','login-r
 # Runtime files of the source exchange at its top level; ops/ and the *-verification.json evidence are repository-only.
 EXCHANGE_TOP={'config.example.json','openapi.json','release-manifest.json','requirements-runtime.txt','acceptance-scenarios.json','examples.json','planning-validation.json'}
 UNITS={'paperclip/factory/narimato-factory.service':'narimato-factory.service','paperclip/paperclip-access.service':'paperclip-access.service','paperclip/integration/source-exchange.service':'source-exchange.service','config/narimato-external-watchdog.service':'narimato-external-watchdog.service'}
+# The shared Playtomic job runs from its own directory; its net.py is a second copy of paperclip/factory/net.py, not checked here.
+PLAYTOMIC={'paperclip/factory/playtomic_work.py':'/opt/narimato-playtomic/playtomic_work.py','paperclip/playtomic/exchange':'/opt/narimato-playtomic/exchange','paperclip/playtomic/narimato-playtomic.service':'/etc/systemd/system/narimato-playtomic.service','paperclip/playtomic/narimato-playtomic.timer':'/etc/systemd/system/narimato-playtomic.timer'}
 SECRET_HEADER=re.compile(r'(?mi)^(\s*header_up\s+(?:Authorization|\S*(?:token|key|secret|ingress)\S*)\s+).*$')
 def normalise_caddy(text):
  """The live Caddyfile and its repository copy differ only in secret header values, which are never stored."""
@@ -41,10 +43,11 @@ def tracked(prefix):
  return [n for n in names if n and not n.endswith('.md') and '__pycache__' not in n and not pathlib.PurePosixPath(n).name.startswith('test_')]
 def mapping():
  """(repository path, host path, kind) for every file the repository says is deployed. kind: file, caddy or json."""
- out=[(n,'/opt/narimato-factory/'+n[len('paperclip/factory/'):],'json' if n.endswith('factory.json') else 'file') for n in tracked('paperclip/factory/') if n.count('/')==2]
+ out=[(n,'/opt/narimato-factory/'+n[len('paperclip/factory/'):],'json' if n.endswith('factory.json') else 'file') for n in tracked('paperclip/factory/') if n.count('/')==2 and n not in PLAYTOMIC]
  out+=[('paperclip/'+n,'/opt/narimato-paperclip/'+h,'file') for n,h in TOP.items()]
  out+=[(n,'/opt/source-exchange/'+n[len('paperclip/integration/'):],'file') for n in tracked('paperclip/integration/') if n[len('paperclip/integration/'):].startswith('exchange/') or n[len('paperclip/integration/'):] in EXCHANGE_TOP]
  out+=[(n,'/etc/systemd/system/'+h,'file') for n,h in UNITS.items()]
+ out+=[(n,h,'file') for n,h in PLAYTOMIC.items()]
  out+=[('operations/'+n,'/opt/narimato-external-watchdog/operations/'+n,'file') for n in ('alerts.py','external_watchdog.py','notifications.py')]
  out+=[('paperclip/Caddyfile','/etc/caddy/Caddyfile','caddy'),('paperclip/source-exchange-dashboard.caddy.example','/etc/caddy/source-exchange-dashboard.caddy','caddy')]
  return out

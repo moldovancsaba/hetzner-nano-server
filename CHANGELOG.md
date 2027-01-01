@@ -13,7 +13,7 @@ Sections used: **Added** (new capability), **Changed** (behaviour, policy or def
 - The exchange and company dashboards and the Paperclip sign-in pages use General Design System 7.19.0. The sign-in card stands in the middle of the screen, and the sign-in pages take their colours from the design system. The Open button has the same corners as the dashboards' buttons; it had half-round ends.
 - All these pages show Inter from files on the Paperclip server; nothing is requested from Google. The access gate serves one font file before sign-in, `/_access/inter-latin-wght-normal.woff2`.
 - The dashboard build splits its libraries into a second script, so it finishes without a size warning.
-- The drift check covers the gate's font file and hashes plain files as bytes.
+- The drift check covers the gate's font file and hashes plain files as bytes. It also covers the Playtomic job in `/opt/narimato-playtomic`.
 
 ### Operations
 
