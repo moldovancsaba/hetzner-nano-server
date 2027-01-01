@@ -22,6 +22,7 @@ Sections used: **Added** (new capability), **Changed** (behaviour, policy or def
 ### Operations
 
 - The 251 finished tasks that the hand-off fault had left blocked are closed; three real holds stay. Details: [docs/HISTORY.md](docs/HISTORY.md).
+- Another 996 blocked tasks that need no further work are closed: 830 older repeats as cancelled, 166 as done. 1,313 reviewed tasks stay blocked. Details: [docs/HISTORY.md](docs/HISTORY.md).
 - The sign-in pages and both dashboards were installed on the Paperclip host at 11:45 UTC and the access gate restarted cleanly. Backup: `/root/backups/paperclip-pages-20270101`. Details and rollback: [docs/HISTORY.md](docs/HISTORY.md).
 - The research factory received the page-reader fix of 2026-11-23 (`net.py`) at 13:16 UTC: a page with an empty meta or script attribute no longer fails to load. Backup: `/root/backups/factory-net-20270101`.
 

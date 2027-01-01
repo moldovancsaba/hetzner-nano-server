@@ -319,7 +319,7 @@ The review itself was read only. **137 routine tasks:** every one of the 14 rout
 **Reading comments is expensive:** `/api/issues/<id>/comments` took 6 to 15 seconds per task on the host; `/activity` carries the same result snippet in at most 1.5 seconds.
 
 ## 2027-01-01: review of the other 2,309 blocked tasks
-Read only; no task was changed. Each task is counted once. "Same subject" means the same catalog provider, else the same publication name, else the same source URL.
+The review itself was read only. Each task is counted once. "Same subject" means the same catalog provider, else the same publication name, else the same source URL.
 
 | Group | Tasks |
 |---|---|
@@ -342,3 +342,5 @@ The first four groups without an open packet, 996 tasks, need no further work. T
 **Separate small fault:** 38 coordination runs since 16 November failed with "unable to open database file", one of them on 2027-01-01 at 21:31 UTC, after the hand-off fix. The routine succeeds on its next round. The cause was not established; a brief collision with another program opening the same database is likely.
 
 The grouping is in `/root/backups/blocked-review-20270101/groups.json`.
+
+**Closed:** after the owner's "Close the 996 tasks", 830 older repeats were set to `cancelled` and 166 tasks to `done`, all given to the reviewer, between 22:00 and 22:22 UTC; five as a trial first. Each was checked just before for being unchanged, without a run and without an open packet; none was skipped. No closed task or parent of one ran again, and the 27 factory runs in that time ended without a failure. 1,314 tasks remain blocked: the 1,313 kept and one new. The previous state and the reason for each closed task are in `/root/backups/blocked-review-20270101/before.json`.
