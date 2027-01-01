@@ -12,15 +12,15 @@
     "check": "npm run build && npm run login -- --check && npm run gds && npm test"
   },
   "dependencies": {
-    "@sovereignsquad/gds": "7.18.0",
-    "@sovereignsquad/gds-theme": "7.18.0",
+    "@sovereignsquad/gds": "7.19.0",
+    "@sovereignsquad/gds-theme": "7.19.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.64.1",
-    "@sovereignsquad/gds-a11y": "7.18.0",
-    "@sovereignsquad/gds-compliance": "7.18.0",
+    "@sovereignsquad/gds-a11y": "7.19.0",
+    "@sovereignsquad/gds-compliance": "7.19.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^5.0.0",

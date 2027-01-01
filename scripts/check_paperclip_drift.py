@@ -17,9 +17,9 @@ import argparse,hashlib,json,os,pathlib,re,shlex,subprocess,sys
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 BASELINE=ROOT/'paperclip/drift-baseline.json'
 HOST='root@2.29.113.132'
-# Files of paperclip/ that are installed in /opt/narimato-paperclip, and the three the access gate lives in.
+# Files of paperclip/ that are installed in /opt/narimato-paperclip, and the four the access gate lives in.
 TOP={n:n for n in ('backup.py','backup_retention.py','restore-drill.py','scheduled-backup.py','archive_snapshot.py','snapshot.sh','configure-slg.py','compose.yaml','company.json','local-ai.json','image-metadata.json')}
-TOP.update({'gate.py':'access/gate.py','login.html':'access/login.html','login-refused.html':'access/login-refused.html'})
+TOP.update({'gate.py':'access/gate.py','login.html':'access/login.html','login-refused.html':'access/login-refused.html','inter-latin-wght-normal.woff2':'access/inter-latin-wght-normal.woff2'})
 # Runtime files of the source exchange at its top level; ops/ and the *-verification.json evidence are repository-only.
 EXCHANGE_TOP={'config.example.json','openapi.json','release-manifest.json','requirements-runtime.txt','acceptance-scenarios.json','examples.json','planning-validation.json'}
 UNITS={'paperclip/factory/narimato-factory.service':'narimato-factory.service','paperclip/paperclip-access.service':'paperclip-access.service','paperclip/integration/source-exchange.service':'source-exchange.service','config/narimato-external-watchdog.service':'narimato-external-watchdog.service'}
@@ -68,10 +68,10 @@ def host_hashes(host,identity,items):
 def repo_hash(repo,kind):
  file=ROOT/repo
  if not file.is_file():return None
+ if kind=='file':return hashlib.sha256(file.read_bytes()).hexdigest()
  text=file.read_text(encoding='utf8')
  if kind=='caddy':return sha(normalise_caddy(text))
  if kind=='json':return sha(normalise_json(text,baseline_ignore().get(repo,())))
- return hashlib.sha256(file.read_bytes()).hexdigest()
 def baseline():return json.loads(BASELINE.read_text()) if BASELINE.is_file() else {'accepted':{},'ignored_json_keys':{},'server_only_ok':[]}
 def baseline_ignore():return baseline().get('ignored_json_keys',{})
 def classify(repo_side,host_side,accepted):

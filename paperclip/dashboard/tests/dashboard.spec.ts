@@ -1,11 +1,27 @@
 import { test, expect } from '@playwright/test';
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
 const require = createRequire(import.meta.url);
 const axePath = require.resolve('axe-core/axe.min.js');
 const snapshot = {
   schema_version: '1.1', as_of: new Date().toISOString(), observed_through: new Date().toISOString(), coverage: 'partial',
   clients: [{ scope: { application: 'classscout', client: 'NYC' }, paperclip: { source_offers: 2, coverage: 'source-offers-only' }, exchange: { unprocessed: 2, oldest_pending_seconds: 45 }, openclaw: { qualified: null, accepted_operations: 1, destination_confirmed: 0, public_listings: 0, uncertain_evaluations: 1, observed_through: null, coverage: 'not_measured' }, next_action: null }],
 };
+test('Inter and every other file come from this server under the live content policy', async ({ page }) => {
+  const policy = /Content-Security-Policy "([^"]+)"/.exec(readFileSync(new URL('../../Caddyfile', import.meta.url), 'utf8'))![1];
+  const problems: string[] = [];
+  const hosts = new Set<string>();
+  page.on('console', message => { if (['error', 'warning'].includes(message.type())) problems.push(message.text()); });
+  page.on('request', request => hosts.add(new URL(request.url()).origin));
+  await page.route('**/factory/exchange/', async route => { const response = await route.fetch(); await route.fulfill({ response, headers: { ...response.headers(), 'content-security-policy': policy } }); });
+  await page.route('**/factory/exchange-snapshot', route => route.fulfill({ json: snapshot }));
+  await page.goto('/factory/exchange/');
+  await expect(page.getByRole('cell', { name: 'NYC', exact: true })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  expect(await page.evaluate(() => [...document.fonts].filter(face => face.status === 'loaded').map(face => face.family))).toEqual(['Inter']);
+  expect([...hosts]).toEqual(['http://127.0.0.1:4173']);
+  expect(problems).toEqual([]);
+});
 test('keyboard operation, explicit missing evidence and automated accessibility', async ({ page }) => {
   await page.route('**/factory/exchange-snapshot', route => route.fulfill({ json: snapshot }));
   await page.goto('/factory/exchange/');

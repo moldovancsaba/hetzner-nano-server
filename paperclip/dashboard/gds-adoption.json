@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "gdsVersion": "7.18.0",
+  "gdsVersion": "7.19.0",
   "productArchetype": "admin",
   "supportedEntryPoints": ["@sovereignsquad/gds/client"],
   "requiredContracts": ["SimpleDataTable", "StateBlock", "SemanticButton"],

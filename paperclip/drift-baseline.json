@@ -31,9 +31,14 @@
    "server": "9c9073b7b4562ef20265c964f88023043f765fb7fbb32247559a4a32a3d726cc"
   },
   "paperclip/gate.py": {
-   "reason": "waiting for release: the refused sign-in page is its own file; install login.html and login-refused.html first",
-   "repo": "8ca320f47e42f8646352504f8355adae9a0b5797674079d711ab78f244cd3922",
+   "reason": "waiting for release: serves the sign-in font and a separate refused page; install the font, login.html and login-refused.html first",
+   "repo": "c25f13da97ec66028b23b7e964ef63f856991662494ad0ffde766fc66fe74ce6",
    "server": "bcf658b39d1647a2dfbb6601a41a1ae5141329ef82cca49ab3c9aaa23824b37f"
+  },
+  "paperclip/inter-latin-wght-normal.woff2": {
+   "reason": "waiting for release: font the gate needs at start",
+   "repo": "7607354f1c7c3affaa83d5efbc70b35528d5f4a9d2976f5537c21a5ffc9caa90",
+   "server": null
   },
   "paperclip/local-ai.json": {
    "reason": "status wording of agent_status only",
@@ -42,12 +47,12 @@
   },
   "paperclip/login-refused.html": {
    "reason": "waiting for release: new page the gate needs at start",
-   "repo": "611782f0af6e106d5aa5bdbae49972b1f628c1f19d22293668d4ea09b9ccaad2",
+   "repo": "a6884eedfdbc7abc60eab332471b004516e2bfebbcccb997b6b2f4db83c77dfc",
    "server": null
   },
   "paperclip/login.html": {
    "reason": "waiting for release: page generated from the design system; host hash is the previous repository copy",
-   "repo": "7bd432cfb1332ee20565f0114c50e91189d9260845e4eca58e118f5345803c55",
+   "repo": "838754f1dfccc6f9d5cad109d2acf7fdade3c26fba1374afc8dde3a4f5ddcd85",
    "server": "cbcbacdf2b4a18fe65489e5fa9b94d8b2b7ec248c3e8800f255b3b76dda2158c"
   }
  },

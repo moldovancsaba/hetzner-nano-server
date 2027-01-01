@@ -9,6 +9,8 @@ SIGNING_KEY = os.environ['ACCESS_SIGNING_KEY'].encode()
 COOKIE = '__Host-paperclip_access'
 PAGE = Path(__file__).with_name('login.html').read_text()
 REFUSED = Path(__file__).with_name('login-refused.html').read_text()
+FONT_NAME = 'inter-latin-wght-normal.woff2'
+FONT = Path(__file__).with_name(FONT_NAME).read_bytes()
 ATTEMPTS = collections.OrderedDict()
 TTL = 30 * 86400
 
@@ -26,8 +28,14 @@ async def headers(request, handler):
     response = await handler(request)
     response.headers.update({'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin'})
     if response.content_type == 'text/html':
-        response.headers['Content-Security-Policy'] = "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+        response.headers['Content-Security-Policy'] = "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+    if response.content_type == 'font/woff2':
+        response.headers['Cache-Control'] = 'public, max-age=86400'
     return response
+
+# The only file served before sign-in; both pages carry their styles inline.
+async def font(request):
+    return web.Response(body=FONT, content_type='font/woff2')
 
 async def login(request):
     if request.method == 'GET':
@@ -83,6 +91,7 @@ async def logout(request):
 app = web.Application(middlewares=[headers], client_max_size=4096)
 app.router.add_get('/_access/login', login)
 app.router.add_post('/_access/login', login)
+app.router.add_get('/_access/' + FONT_NAME, font)
 app.router.add_get('/_access/check', check)
 app.router.add_post('/_access/logout', logout)
 web.run_app(app, host='127.0.0.1', port=8088, access_log=None, print=None)
