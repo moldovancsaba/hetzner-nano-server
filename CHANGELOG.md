@@ -10,7 +10,7 @@ Sections used: **Added** (new capability), **Changed** (behaviour, policy or def
 
 ### Fixed
 
-- A finished factory task no longer loses its hand-off to a lock conflict inside Paperclip (about 1 in 80 did, and the task stayed blocked). The factory sets the final status first, lets the run end by itself, and gives the task to the reviewer a moment later. **Not on the host yet.** Details: [docs/HISTORY.md](docs/HISTORY.md).
+- A finished factory task no longer loses its hand-off to a lock conflict inside Paperclip (about 1 in 80 did, and the task stayed blocked). The factory sets the final status first, lets the run end by itself, and gives the task to the reviewer a moment later. On the host since 19:24 UTC. Details: [docs/HISTORY.md](docs/HISTORY.md).
 
 ### Changed
 

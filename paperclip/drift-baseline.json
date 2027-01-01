@@ -30,11 +30,6 @@
    "repo": "4d5656499dba3e2674a2737c0162ae0b0713124d6508b7cc9432802e2c5793be",
    "server": "9c9073b7b4562ef20265c964f88023043f765fb7fbb32247559a4a32a3d726cc"
   },
-  "paperclip/factory/worker.py": {
-   "reason": "hand-off fix of 2027-01-01, tested on a separate Paperclip copy, not yet installed; remove this entry after the install",
-   "repo": "e0800b678d16fbe4f5dcf6388d209389596e7d3e731dfb20fbf781a6c1b0c787",
-   "server": "049c41e2b7183788258d220dad365f0a2825091241ee76cf6971fdb33127c4c8"
-  },
   "paperclip/local-ai.json": {
    "reason": "status wording of agent_status only",
    "repo": "8c86b50d05561dbc6f7421d3ba569d9c62b7bfa653c72aa1912c828138901338",

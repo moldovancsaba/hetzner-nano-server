@@ -305,4 +305,6 @@ All 240 tasks of the new code ended with the reviewer and in the right status. A
 
 **Limits:** `in_review` without an approval card still uses the old single update, because Paperclip accepts it only together with its reviewer; that was 8 results in the last 13 days. Separately, 16 tasks created at the same instant froze the copy: all ten database connections waited for another one. This was not seen on the host and is not changed here.
 
-**Not installed yet**, and the tasks already blocked are untouched; both wait for the owner.
+**Installed** at 19:24:49 UTC after the owner's "Yes", from commit `c332f34`, while the factory was idle; `narimato-factory` restarted once, answers its health check and logged no error. The first four real runs all ended as `succeeded` in Paperclip: two `done` tasks went to the reviewer, and two evidence holds stayed with their agent as designed. Four runs cannot show the new failure rate; compare it after a few days. The tasks already blocked are untouched.
+
+**Rollback:** copy `/root/backups/factory-handoff-20270101/worker.py` to `/opt/narimato-factory/worker.py` and restart `narimato-factory` while idle.
