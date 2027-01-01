@@ -11,16 +11,20 @@ Sections used: **Added** (new capability), **Changed** (behaviour, policy or def
 ### Changed
 
 - The exchange and company dashboards and the Paperclip sign-in pages use General Design System 7.19.0. The sign-in card stands in the middle of the screen, and the sign-in pages take their colours from the design system. The Open button has the same corners as the dashboards' buttons; it had half-round ends.
-- All these pages show Inter from files on the Paperclip server; nothing is requested from Google. The access gate serves one font file before sign-in, `/_access/inter-latin-wght-normal.woff2`. Not on the host yet: install the font and both pages before `gate.py` ([release order](paperclip/README.md#drift-check-host-against-repository)).
+- All these pages show Inter from files on the Paperclip server; nothing is requested from Google. The access gate serves one font file before sign-in, `/_access/inter-latin-wght-normal.woff2`.
 - The dashboard build splits its libraries into a second script, so it finishes without a size warning.
 - The drift check covers the gate's font file and hashes plain files as bytes.
+
+### Operations
+
+- The sign-in pages and both dashboards were installed on the Paperclip host at 11:45 UTC and the access gate restarted cleanly. Backup: `/root/backups/paperclip-pages-20270101`. Details and rollback: [docs/HISTORY.md](docs/HISTORY.md).
 
 ## 2026-12-30
 
 ### Changed
 
 - The exchange and company dashboards use General Design System 7.18.0 from npmjs, so installing them needs no registry token any more. A failed refresh shows the design system's inline alert.
-- The Paperclip sign-in page is generated from design system components, and the refused state is its own file, `paperclip/login-refused.html`. Not on the host yet: install both pages before `gate.py` ([release order](paperclip/README.md#drift-check-host-against-repository)).
+- The Paperclip sign-in page is generated from design system components, and the refused state is its own file, `paperclip/login-refused.html`. On the host since 2027-01-01.
 - `npm run check` in `paperclip/dashboard` runs the build, the generated-page comparison, the design system compliance check and the browser tests.
 
 ### Security

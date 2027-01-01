@@ -268,3 +268,12 @@ The owner said "Yes, trim them". [paperclip/log-retention.sh](../paperclip/log-r
 **More was removed than "older than a day":** the first run also dropped the last day, because one journal file held old and new lines. The log builds up to a full day again by 12 December.
 
 **Checked:** a test-marked question was answered afterwards (6.3 s), the chat model stayed loaded, services are active, no monitor alert. `docker logs --tail` hung on the just-emptied container log until the container wrote again; the command was stopped and chats were not affected. A nightly rule for the kernel start-up messages was added on both hosts. **Not checked:** the first nightly rotation.
+
+## 2027-01-01: new Paperclip sign-in pages and dashboards installed
+The owner answered "Yes Please" to putting them on the server. Installed from commit `8889c88` at 11:45 UTC: the gate's font, both sign-in pages and `gate.py`, then `paperclip-access` was restarted; after that the 101 dashboard assets and `index.html`.
+
+**Before:** the live `login.html` equalled the repository's previous copy and `gate.py` differed from it only in comments, as recorded. The live dashboard was the build of 3 November; builds are not kept in Git, so it was not compared byte for byte. **After:** the service is active with a clean journal; every installed file matches the tested build. From outside, the sign-in page and its font answer 200, `/`, `/factory/` and `/factory/exchange/` lead to sign-in, `/api/health` answers 401, and `login.html` and `gate.py` are not served.
+
+**Not checked:** the dashboards after sign-in on the live server, because nobody signed in for this. Their nine browser tests pass on the same files. The five older asset files stay in `/opt/source-exchange/dashboard/assets` until the owner has seen the dashboards.
+
+**Rollback:** copy `access/gate.py` and `access/login.html` from `/root/backups/paperclip-pages-20270101` back to `/opt/narimato-paperclip/access` and restart `paperclip-access`; copy `dashboard/index.html` back to `/opt/source-exchange/dashboard`.
