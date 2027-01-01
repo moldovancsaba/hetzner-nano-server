@@ -276,4 +276,6 @@ The owner answered "Yes Please" to putting them on the server. Installed from co
 
 **Not checked:** the dashboards after sign-in on the live server, because nobody signed in for this. Their nine browser tests pass on the same files. The five older asset files stay in `/opt/source-exchange/dashboard/assets` until the owner has seen the dashboards.
 
+**Drift check after the release:** every released file the check covers is the same on both sides. It still fails on three factory files this release did not touch: `catalog.py` (host copy of 14 December, recorded difference outdated), `net.py` (host copy of 28 October, older than the repository) and `playtomic_work.py` (not on the host). They need a review of their own.
+
 **Rollback:** copy `access/gate.py` and `access/login.html` from `/root/backups/paperclip-pages-20270101` back to `/opt/narimato-paperclip/access` and restart `paperclip-access`; copy `dashboard/index.html` back to `/opt/source-exchange/dashboard`.
