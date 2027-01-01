@@ -286,3 +286,23 @@ The owner said "Yes, install the fix and merge". The factory's `net.py` still fa
 Installed at 13:16:25 UTC, after the one running task had finished and the factory was idle; `narimato-factory` restarted once, answers its health check and logged no error at start. How many pages the old version had failed on was not counted.
 
 **Rollback:** copy `/root/backups/factory-net-20270101/net.py` to `/opt/narimato-factory/net.py` and restart `narimato-factory` while idle.
+
+## 2027-01-01: why finished factory tasks ended up blocked, and the fix
+**Problem:** about 10 of some 950 runs a day failed at the very end. Paperclip answered the closing update with HTTP 500 and the factory's retry with 409 "Issue run ownership conflict"; the task stayed `blocked` with the agent. Since 18 December 163 tasks are in that state; most are repeats of routine work, at least ten are one-off checks.
+
+**Cause:** the closing update also unassigned the agent whose run was still active. Paperclip then stops that run: it ends the bridge process first and afterwards locks the task and then the run. The ended process lets the same run finish in parallel, and that insert into `workspace_operations` locks the run and then the task. Each waits for the other until the one-second lock limit. The lock view of a separate copy showed exactly this pair. The retry added on 2026-11-06 cannot help, because the run has lost the task by then. The database pool is not the cause: 92 of 145 live failures happened with one factory run active.
+
+**Fix (`worker.py`, `finish_task`):** `done` and `blocked` are set without touching the assignee, the run ends by itself, and a background step then gives the task to the reviewer with the run's own credential. It leaves a task alone when its status, agent or run has changed. If the factory stops within those seconds, the task keeps its final status and only stays assigned to the agent. Runs now end as `succeeded` in Paperclip instead of `cancelled`.
+
+**Tested** on a separate copy of the live version (2026.1023.0) with invented data, never on the host:
+
+| Hand-offs (`done`, `blocked`, failed source) | Old | New |
+|---|---|---|
+| With a 60 ms delay added inside the conflict | 10 of 32 lost | 0 of 120 lost |
+| At normal speed | 1 of 120 lost (stand-in worker, `done` only) | 0 of 120 lost |
+
+All 240 tasks of the new code ended with the reviewer and in the right status. At normal speed the sample is too small to prove a rate of zero; the delayed run is the evidence, together with the absence of any stopped run. All 622 factory tests pass.
+
+**Limits:** `in_review` without an approval card still uses the old single update, because Paperclip accepts it only together with its reviewer; that was 8 results in the last 13 days. Separately, 16 tasks created at the same instant froze the copy: all ten database connections waited for another one. This was not seen on the host and is not changed here.
+
+**Not installed yet**, and the tasks already blocked are untouched; both wait for the owner.

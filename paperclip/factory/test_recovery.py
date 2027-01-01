@@ -31,7 +31,7 @@ class RecoveryTests(unittest.TestCase):
    runid[0]='00000000-0000-4000-8000-000000000005'
    with patch('worker.time.time',return_value=1301):
     second=worker.execute({'run_id':runid[0],'agent_id':agent,'company_id':company,'agent_token':'x'*50})
-   self.assertEqual(second['stage'],'research_review');self.assertEqual(research.call_count,2);self.assertIsNone(issue['assigneeAgentId']);self.assertEqual(issue['assigneeUserId'],'local-board')
+   self.assertEqual(second['stage'],'research_review');self.assertEqual(research.call_count,2);self.assertEqual(issue['status'],second['status'])
    self.assertEqual(research.call_args.args[-1],'test')
   with worker.database() as db:self.assertEqual(db.execute('SELECT count(*) FROM model_waits').fetchone()[0],0)
  def test_wait_cannot_replay_ordinary_review_or_cross_agent_work(self):

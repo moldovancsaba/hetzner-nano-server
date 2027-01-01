@@ -8,6 +8,10 @@ Sections used: **Added** (new capability), **Changed** (behaviour, policy or def
 
 ## 2027-01-01
 
+### Fixed
+
+- A finished factory task no longer loses its hand-off to a lock conflict inside Paperclip (about 1 in 80 did, and the task stayed blocked). The factory sets the final status first, lets the run end by itself, and gives the task to the reviewer a moment later. **Not on the host yet.** Details: [docs/HISTORY.md](docs/HISTORY.md).
+
 ### Changed
 
 - The exchange and company dashboards and the Paperclip sign-in pages use General Design System 7.19.0. The sign-in card stands in the middle of the screen, and the sign-in pages take their colours from the design system. The Open button has the same corners as the dashboards' buttons; it had half-round ends.

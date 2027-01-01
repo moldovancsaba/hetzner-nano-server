@@ -2,7 +2,7 @@
 Research, quality and support runs produce drafts for review only. The publication, refresh, program, engine and Racket Land
 workflows it routes to (operational.py) can write to ClassScout or a Management engine, under the gates in quality_gate.py.
 It sends no customer messages and has no outreach tool."""
-import contextlib,datetime,hashlib,hmac,http.client,json,os,re,secrets,sqlite3,threading,time,urllib.error,urllib.parse,urllib.request,uuid
+import contextlib,datetime,hashlib,hmac,http.client,json,os,re,secrets,sqlite3,sys,threading,time,urllib.error,urllib.parse,urllib.request,uuid
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 from net import PublicWeb,FetchError,canonical_url,excerpts
@@ -18,6 +18,7 @@ LOCK=threading.BoundedSemaphore(1)
 PUBLICATION_LOCK=threading.BoundedSemaphore(1)
 SEARCH_LOCK=threading.BoundedSemaphore(1)
 OPERATION_LOCK=threading.BoundedSemaphore(1)
+RETURN_ATTEMPTS=90
 WEB=PublicWeb()
 
 def now():return datetime.datetime.now(datetime.timezone.utc).isoformat()
@@ -67,9 +68,9 @@ class Board:
   creating=bool(body is not None and re.fullmatch(r'/companies/[^/]+/issues',path) and (method is None or method=='POST') and body.get('idempotencyKey'))
   # Native allowDuplicate disables broad 48-hour title dedup, while the exact idempotency key remains authoritative.
   if creating:body={**body,'allowDuplicate':True}
-  # A status update (PATCH) is idempotent, and Paperclip answers a rare transient HTTP 500 (a failed workspace_finalize insert) that
-  # rolls the update back; the run then fails and its hand-off meets a 409 ownership conflict. Retry that update, bounded and spaced
-  # beyond Postgres' one-second lock wait. Creating calls (comments, interactions, issues) are never retried here.
+  # A status update (PATCH) is idempotent, so a transient 5xx is retried, bounded and spaced beyond Postgres' one-second lock wait.
+  # This cannot save an update that also unassigns the running agent (see finish_task): its failed stop ends the run, and the retry
+  # meets a 409 ownership conflict. Creating calls (comments, interactions, issues) are never retried here.
   for attempt in range(3 if method=='PATCH' else 1):
    try:
     result=request_json(PAPERCLIP+path,body,self.headers,method,**({'timeout':timeout} if timeout is not None else {}));break
@@ -304,6 +305,31 @@ def model_wait_due(issue,agent):
  with database() as db:row=db.execute('SELECT * FROM model_waits WHERE issue_id=?',(issue['id'],)).fetchone()
  return bool(row and row['agent_id']==agent and row['next_at']<=time.time())
 
+def return_to_reviewer(board,issue_id,run_id,agent_id,status,reviewer):
+ # Runs after the bridge has answered. Only an untouched, finished task moves; anything that changed or runs again is left alone.
+ try:
+  for _ in range(RETURN_ATTEMPTS):
+   time.sleep(1)
+   if board.call('/heartbeat-runs/'+run_id).get('status') in {'queued','running'}:continue
+   issue=board.call('/issues/'+issue_id);holders={issue.get('executionRunId'),issue.get('checkoutRunId')}-{None}
+   if issue.get('assigneeAgentId')!=agent_id or issue.get('status')!=status or holders-{run_id}:return False
+   if not holders:break # Paperclip clears its own run from the task a moment after the run has ended.
+  else:raise RuntimeError('the run did not end in time')
+  board.call('/issues/'+issue_id,{'assigneeAgentId':None,'assigneeUserId':reviewer},'PATCH');return True
+ except Exception as error:
+  # The task already has its final status; only its assignee stays the agent.
+  print('Return to reviewer skipped for '+str(issue_id)+': '+safe(str(error))[:300],file=sys.stderr,flush=True);return False
+
+def finish_task(board,issue_id,handoff,run_id,agent_id,config):
+ # Unassigning the running agent makes Paperclip stop that run while the stop itself lets the run finish. The two lock the same task
+ # and run in opposite order, and about one hand-off in a hundred lost both. So the final status is set first, the run ends by itself,
+ # and the task moves to the reviewer afterwards. in_review is the exception: Paperclip accepts it only together with its reviewer.
+ reviewer=config.get('reviewer_user_id','local-board')
+ if handoff['status'] not in {'done','blocked'}:return board.call('/issues/'+issue_id,{**handoff,'assigneeAgentId':None,'assigneeUserId':reviewer},'PATCH')
+ updated=board.call('/issues/'+issue_id,handoff,'PATCH')
+ if updated.get('status')==handoff['status']:threading.Thread(target=return_to_reviewer,args=(board,issue_id,run_id,agent_id,handoff['status'],reviewer),daemon=True).start()
+ return updated
+
 def write_allowance_handoff(issue):
  from zoneinfo import ZoneInfo
  local=datetime.datetime.now(ZoneInfo('Europe/Budapest'))
@@ -391,8 +417,8 @@ def execute(body):
    handoff['executionPolicy']=policy
   # The task normally returns to the reviewer. At awaiting_approval and search_waiting the agent stays assigned, so an
   # approval answer or a monitor deadline can wake it again.
-  if result.get('stage') not in {'awaiting_approval','search_waiting'}:handoff.update(assigneeAgentId=None,assigneeUserId=config.get('reviewer_user_id','local-board'))
-  updated=board.call('/issues/'+issue['id'],handoff,'PATCH')
+  if result.get('stage') in {'awaiting_approval','search_waiting'}:updated=board.call('/issues/'+issue['id'],handoff,'PATCH')
+  else:updated=finish_task(board,issue['id'],handoff,run_id,agent_id,config)
   if updated.get('status')!=handoff['status']:raise RuntimeError('Paperclip did not confirm the workflow handoff')
   with database() as db:db.execute('DELETE FROM model_waits WHERE issue_id=?',(issue['id'],))
   summary={'status':handoff['status'],'issue_id':issue['id'],'identifier':issue.get('identifier'),'entities':result['entities'],'model_metrics':result.get('metrics',[]),'stage':result.get('stage','research_review'),'summary':'Workflow stage: '+result['stage'] if result.get('stage') else 'Source-backed draft prepared for human review'}
@@ -436,7 +462,7 @@ def execute(body):
      return summary
     board.call('/issues/'+issue['id']+'/comments',{'body':'Factory task needs attention: '+safe(message)+('\n\nCheck any publication receipt before retrying; a missing response does not prove no write occurred.' if config['agents'][agent_id]['role']=='publication' else '\n\nNo listing was published and no external message was sent.')})
     board.call('/issues/'+issue['id']+'/interactions',{'kind':'ask_user_questions','idempotencyKey':'factory-input-'+run_id,'resolverPolicy':'human_only','addresseeUserId':config.get('reviewer_user_id','local-board'),'title':'Factory task needs source or input correction','summary':message,'continuationPolicy':'none','payload':{'version':1,'questionSet':{'schema':'paperclip.question_set.v1','questions':[{'id':'correct_task','prompt':'Please correct the task description with accessible official source pages or the required draft reference, then reassign it to the factory agent and set Todo. What correction is needed?','required':True,'answerMode':'text'}]}}})
-    updated=board.call('/issues/'+issue['id'],{'status':'blocked','assigneeAgentId':None,'assigneeUserId':config.get('reviewer_user_id','local-board')},'PATCH')
+    updated=finish_task(board,issue['id'],{'status':'blocked'},run_id,agent_id,config)
     if isinstance(error,(ValueError,FetchError)) and updated.get('status')=='blocked':
      summary={'status':'blocked','issue_id':issue['id'],'identifier':issue.get('identifier'),'summary':'Human action required: '+message}
      with database() as db:db.execute('UPDATE runs SET status=?,result=?,error=?,finished_at=? WHERE id=?',('blocked',json.dumps(summary),message,now(),run_id))
