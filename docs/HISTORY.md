@@ -317,3 +317,28 @@ The review itself was read only. **137 routine tasks:** every one of the 14 rout
 **Mistake during the review:** at 20:47:41 UTC a stop command for the review script matched `worker.py` too and stopped `narimato-factory`, `jev-evidence`, `jev-hitl` and `jev-review-broker`. All four were started again at 20:48:14 (33 seconds). No factory run was active and none failed. Stop a helper by its process number, never by a name pattern.
 
 **Reading comments is expensive:** `/api/issues/<id>/comments` took 6 to 15 seconds per task on the host; `/activity` carries the same result snippet in at most 1.5 seconds.
+
+## 2027-01-01: review of the other 2,309 blocked tasks
+Read only; no task was changed. Each task is counted once. "Same subject" means the same catalog provider, else the same publication name, else the same source URL.
+
+| Group | Tasks |
+|---|---|
+| Routine task; the same routine has completed since | 31 |
+| Same subject succeeded in a later task | 118 (1 with a packet awaiting approval) |
+| Older repeat of a newer blocked task on the same subject | 841 (11 with an open packet) |
+| Provider is already listed | 18 |
+| Open: venue, street or provider identity not confirmed | 854 |
+| Open: age range, price or timetable missing | 183 |
+| Open: website unreadable or refuses automated access | 104 |
+| Open: search failed | 46 |
+| Open: other check not passed | 92 (22 with a packet awaiting approval) |
+| Technical failure or never ran | 14 |
+| Listing hidden on purpose | 8 |
+
+The first four groups without an open packet, 996 tasks, need no further work. They did not all succeed, so an older repeat should be closed as cancelled, not as done. Tasks with an open packet must stay.
+
+**Growth:** 36 to 68 tasks a day of the last two weeks are still blocked. The recovery round rechecks at most two blocked tasks at a time, so the pile grows. New contact checks are also created for a provider whose previous check is still blocked.
+
+**Separate small fault:** 38 coordination runs since 16 November failed with "unable to open database file", one of them on 2027-01-01 at 21:31 UTC, after the hand-off fix. The routine succeeds on its next round. The cause was not established; a brief collision with another program opening the same database is likely.
+
+The grouping is in `/root/backups/blocked-review-20270101/groups.json`.
