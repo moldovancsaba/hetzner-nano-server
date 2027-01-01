@@ -274,8 +274,8 @@ The owner answered "Yes Please" to putting them on the server. Installed from co
 
 **Before:** the live `login.html` equalled the repository's previous copy and `gate.py` differed from it only in comments, as recorded. The live dashboard was the build of 3 November; builds are not kept in Git, so it was not compared byte for byte. **After:** the service is active with a clean journal; every installed file matches the tested build. From outside, the sign-in page and its font answer 200, `/`, `/factory/` and `/factory/exchange/` lead to sign-in, `/api/health` answers 401, and `login.html` and `gate.py` are not served.
 
-**Not checked:** the dashboards after sign-in on the live server, because nobody signed in for this. Their nine browser tests pass on the same files. The five older asset files stay in `/opt/source-exchange/dashboard/assets` until the owner has seen the dashboards.
+**Dashboards after sign-in:** nobody signed in during the release; the nine browser tests pass on the same files. The owner was then asked whether the live dashboards look right and answered "Yes". After that the five older asset files were deleted from `/opt/source-exchange/dashboard/assets`; they are in the backup.
 
 **Drift check after the release:** every released file the check covers is the same on both sides. It still fails on three factory files this release did not touch: `catalog.py` (host copy of 14 December, recorded difference outdated), `net.py` (host copy of 28 October, older than the repository) and `playtomic_work.py` (not on the host). They need a review of their own.
 
-**Rollback:** copy `access/gate.py` and `access/login.html` from `/root/backups/paperclip-pages-20270101` back to `/opt/narimato-paperclip/access` and restart `paperclip-access`; copy `dashboard/index.html` back to `/opt/source-exchange/dashboard`.
+**Rollback:** copy `access/gate.py` and `access/login.html` from `/root/backups/paperclip-pages-20270101` back to `/opt/narimato-paperclip/access` and restart `paperclip-access`; copy `dashboard/assets/` and then `dashboard/index.html` back to `/opt/source-exchange/dashboard`.
