@@ -4,7 +4,7 @@ from zoneinfo import ZoneInfo
 BASE=pathlib.Path(__file__).resolve().parents[1];DEST=BASE/'private/paperclip/daily-backups';PATTERN=r'paperclip-recovery-\d{8}T\d{6}Z\.tar\.gz'
 SSH_OPTIONS=['-o','BatchMode=yes','-o','ConnectTimeout=20','-o','UseKeychain=yes','-o','IdentitiesOnly=yes','-i','/Users/chappie/.ssh/hetzner_ai']
 SSH=['ssh',*SSH_OPTIONS,'root@2.29.113.132']
-def execute(args,data=None,timeout=900):
+def execute(args,data=None,timeout=2100):  # longer than the server's own limit, so its reason arrives
  result=subprocess.run(args,input=data,capture_output=True,timeout=timeout)
  if result.returncode:raise RuntimeError('backup_transport_or_snapshot_failed: '+' '.join((result.stdout+result.stderr).decode('utf-8','replace').split())[-700:])
  return result.stdout

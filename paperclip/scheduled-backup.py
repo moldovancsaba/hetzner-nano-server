@@ -1,5 +1,7 @@
 """Root-side snapshot creation and off-server verification acknowledgement."""
 import hashlib,json,os,pathlib,re,subprocess,sys,time
+# The database dump takes longer as the database grows and while the factory is working.
+SNAPSHOT_SECONDS=1800
 ROOT=pathlib.Path('/root/paperclip-scheduled-backups');PATTERN=r'paperclip-recovery-\d{8}T\d{6}Z\.tar\.gz'
 def digest(path):
  h=hashlib.sha256()
@@ -17,7 +19,7 @@ def run(mode):
   from backup_retention import prune
   return prune(ROOT,apply=True)
  if mode=='create':
-  r=subprocess.run(['/opt/narimato-paperclip/snapshot.sh'],capture_output=True,text=True,timeout=600)
+  r=subprocess.run(['/opt/narimato-paperclip/snapshot.sh'],capture_output=True,text=True,timeout=SNAPSHOT_SECONDS)
   if r.returncode:raise RuntimeError('snapshot_failed: '+reason(r.stderr or r.stdout))
   source=pathlib.Path(r.stdout.strip())
   if source.parent!=pathlib.Path('/root/paperclip-backups') or not re.fullmatch(PATTERN,source.name):raise ValueError('Unexpected snapshot location')
