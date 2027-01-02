@@ -144,7 +144,8 @@ def resolve(url,web,vertical):
 def branch_links(url,web,vertical=None):
  page=web.page(url);host=evidence.host(page['url']);out=[];links=link_patterns(vertical)
  for raw in page.get('links',[]):
-  target=urllib.parse.urljoin(page['url'],raw);other=evidence.host(target)
+  # '#section' names a place on a page, not another page.
+  target=urllib.parse.urldefrag(urllib.parse.urljoin(page['url'],raw))[0];other=evidence.host(target)
   if not target.startswith('https://') or target.rstrip('/')==page['url'].rstrip('/') or not provider_host(other):continue
   path=urllib.parse.urlsplit(target).path
   if provider_host(host):

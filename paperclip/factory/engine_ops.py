@@ -44,6 +44,19 @@ def slug_for(issue,config):
 def execute_guard(issue,board,config,execution):
  publishing.ensure_execution(issue,board,config,execution,publishing.sha({'description':issue.get('description'),'title':issue['title'],'project':issue['projectId']}))
 
+def branch_held(database,slug,target):
+ """The latest check of this exact page is held. Reading it again unchanged never solved one (0 of 53)."""
+ import company_ops
+ company_ops.initialize(database)
+ with database() as db:
+  rows=db.execute("SELECT payload_json,target_issue FROM company_dispatch WHERE request_key LIKE ? AND target_issue IS NOT NULL ORDER BY rowid DESC",('venue-branch-'+slug+'-%',)).fetchall()
+  for row in rows:
+   url=catalog.field(json.loads(row['payload_json']),'Official source URL')
+   if urllib.parse.urldefrag(url)[0].rstrip('/')!=target.rstrip('/'):continue
+   run=db.execute('SELECT status FROM runs WHERE issue_id=? ORDER BY started_at DESC LIMIT 1',(row['target_issue'],)).fetchone()
+   return bool(run and run['status']=='blocked')
+ return False
+
 def candidate(issue,board,config,web,database,execution,client=None):
  initialize(database);slug=slug_for(issue,config);client=client or Client(slug);value=client.catalog();v=value['vertical'];url=catalog.field(issue,'Official source URL')
  try:identity=venue_identity.resolve(url,web,v)
@@ -57,10 +70,11 @@ def candidate(issue,board,config,web,database,execution,client=None):
    if not venue_identity.provider_host(evidence.host(url)):return done('engine_source_rejected','Screened out: third-party directory has no usable first-party venue link. No venue facts or listing were accepted.')
    raise
   from company_ops import queue_dispatch,role
-  for target in links:
+  fresh=[target for target in links if not branch_held(database,slug,target)]
+  for target in fresh:
    key='venue-branch-'+slug+'-'+publishing.sha({'url':target,'source_hash':source_hash})
    queue_dispatch(database,key,issue,{'idempotencyKey':key,'title':'Verify specific venue page: '+urllib.parse.urlsplit(target).path[-90:],'description':'Factory workflow: engine_candidate\nOfficial source URL: '+target+'\nBranch depth: 1','projectId':issue['projectId'],'status':'todo','assigneeAgentId':role(config,'support'),'reviewPolicy':'anyone'})
-  return done('engine_source_expanded','Staged '+str(len(links))+' specific first-party venue links for independent checks. No directory facts, search locality or new listing were assumed.')
+  return done('engine_source_expanded','Staged '+str(len(fresh))+' specific first-party venue links for independent checks; '+str(len(links)-len(fresh))+' already have a held check, which is rechecked when its page changes. No directory facts, search locality or new listing were assumed.')
  for row in value['catalog'].get('listings',[]):
   source=row.get('source',{}).get('sourceUrl','')
   address=row.get('venue',{}).get('address',{})

@@ -1,5 +1,5 @@
 """Bounded recovery, official-source freshness and support knowledge. Racket Land and Sportolok discovery lives in engine_ops."""
-import datetime,json,re,time,urllib.parse
+import datetime,json,re,sys,time,urllib.parse
 import catalog,evidence,issue_pages,publishing,search_workflow
 from search_budget import Budget
 
@@ -82,9 +82,48 @@ def reliability(issue,board,config,web,database):
   if verified:
    board.call('/issues/'+parent['id']+'/comments',{'body':'Completed through verified continuation '+child['identifier']+'. Original evidence and run history retained.'})
    board.call('/issues/'+parent['id'],{'status':'done'},'PATCH');closed.append(parent.get('identifier'))
- rechecks=recheck_blocked(tasks,board,config,web,database)
- report={'saved_drafts_recovered':legacy,'dispatched':dispatched,'source_rechecks':rechecks,'blockers_documented':actions,'original_tasks_reconciled':closed,'unchanged_blind_retries':False}
+ replaced=retire_repeats(tasks,board,config,database);retired={r['id'] for r in replaced}
+ rechecks=recheck_blocked([t for t in tasks if t['id'] not in retired],board,config,web,database)
+ report={'saved_drafts_recovered':legacy,'dispatched':dispatched,'source_rechecks':rechecks,'blockers_documented':actions,'original_tasks_reconciled':closed,'older_repeats_closed':replaced,'unchanged_blind_retries':False}
  return finish(issue,database,'reliability_round',report,'Recovery policies checked. Actionable blockers: '+str(len(actions))+'. No unchanged blind replay was requested.')
+
+def subject(config,task):
+ """What a blocked task is about, for the kinds that are repeated on purpose; None for every other task."""
+ workflow=catalog.field(task,'Factory workflow');brand=config['projects'].get(task.get('projectId'))
+ if workflow=='refresh_provider' and brand=='ClassScout':value=catalog.field(task,'Catalog provider')
+ elif not workflow and brand=='ClassScout' and catalog.field(task,'Draft reference'):value=catalog.field(task,'Publication name').casefold()
+ else:return None
+ return (task['projectId'],workflow,value) if value else None
+
+def awaited(database,task):
+ """Something still points at this task: an open packet, a search that resumes it, or a queued successor."""
+ if unresolved(database,task):return True
+ with database() as db:
+  for table,column,states in [('search_jobs','parent_publication',"'queued','running','delivery_pending'"),('company_dispatch','source_issue',"'queued'"),('autonomous_recovery','source_issue',"'queued','creating','delivered'"),('packet_renewals','source_issue',"'queued','creating'")]:
+   if db.execute('SELECT 1 FROM sqlite_master WHERE name=?',(table,)).fetchone() and db.execute('SELECT 1 FROM '+table+' WHERE '+column+'=? AND status IN ('+states+')',(task['id'],)).fetchone():return True
+ return False
+
+def retire_repeats(tasks,board,config,database,limit=10):
+ """A periodic repeat of a held check is useful, but only its newest task needs to stay open."""
+ groups={};closed=[];tried=0
+ for task in tasks:
+  # Paperclip lets an agent close a held task only while an agent owns it, not after it went to the reviewer.
+  key=subject(config,task) if task['status']=='blocked' and task.get('assigneeAgentId') else None
+  if key:groups.setdefault(key,[]).append(task)
+ for group in groups.values():
+  group.sort(key=lambda t:(t.get('createdAt') or '',t['id']));newest=group[-1]
+  for task in group[:-1]:
+   if tried>=limit:return closed
+   if awaited(database,task):continue
+   tried+=1
+   try:
+    # The list may be minutes old: both tasks must still be held, unchanged and without a run.
+    fresh=board.call('/issues/'+task['id']);kept=board.call('/issues/'+newest['id'])
+    if any(not listed(config,x) or x.get('status')!='blocked' or not x.get('assigneeAgentId') or x.get('executionRunId') or x.get('checkoutRunId') or subject(config,x)!=subject(config,newest) for x in (fresh,kept)):continue
+    board.call('/issues/'+task['id'],{'status':'cancelled'},'PATCH')
+    closed.append({'id':task['id'],'task':task.get('identifier'),'kept':newest.get('identifier')})
+   except (RuntimeError,OSError) as error:print('Older repeat not closed: '+str(task.get('identifier'))+': '+str(error)[:200],file=sys.stderr,flush=True)
+ return closed
 
 def recheck_blocked(tasks,board,config,web,database):
  results=[]

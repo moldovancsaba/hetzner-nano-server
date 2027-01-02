@@ -4,6 +4,9 @@ import catalog,company_ops,publishing
 READ_ROLES={'source_research':'research','source_quality':'quality','verify_catalog':'support','engine_candidate':'support','autonomous_coordination':'support','publication_queue':'publication'}
 # A released parser contract may earn one recheck per lineage, never one per tick.
 CONTRACTS={'source_research':('literal-identity-v2',('no source-supported fields','no source-backed draft','model output was incomplete')),'engine_candidate':('venue-links-v2',('does not uniquely establish',))}
+# The venue check is fixed code: a run since this release already used the current contract, and 389 immediate repeats solved 4.
+# Move the date together with the version above. Research stays out of this: its model answers vary, so its one recheck helps more.
+CONTRACT_SINCE={'engine_candidate':'2026-10-28T20:45:00+00:00'}
 TERMINAL_RUNS={'failed','cancelled','timed_out','succeeded'}
 
 def initialize(database):
@@ -77,10 +80,11 @@ def root_for(issue,database):
 
 def condition(issue,database):
  kind=catalog.field(issue,'Factory workflow')
- with database() as db:r=db.execute('SELECT status,error,result FROM runs WHERE issue_id=? ORDER BY started_at DESC LIMIT 1',(issue['id'],)).fetchone()
+ with database() as db:r=db.execute('SELECT status,error,result,started_at FROM runs WHERE issue_id=? ORDER BY started_at DESC LIMIT 1',(issue['id'],)).fetchone()
  message=((r['error'] or json.loads(r['result'] or '{}').get('summary','')) if r else '').casefold()
  contract=CONTRACTS.get(kind)
  if kind=='engine_candidate' and catalog.field(issue,'Branch depth','0')!='0':contract=None
+ if contract and r and kind in CONTRACT_SINCE and datetime.datetime.fromisoformat(r['started_at'].replace('Z','+00:00'))>=datetime.datetime.fromisoformat(CONTRACT_SINCE[kind]):contract=None
  if contract and any(term in message for term in contract[1]):return {'kind':'parser_contract','version':contract[0]}
  blocker=issue.get('executionBlocker') or {}
  # Evidence failure, human rejection, source restrictions and model waits do not
