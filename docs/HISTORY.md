@@ -353,7 +353,7 @@ The grouping is in `/root/backups/blocked-review-20270101/groups.json`.
 | Venue check, run again at once with the same method | 4 (each only found more pages to check) | 385 |
 | Same venue page queued again | 0 | 53 |
 | Contact check, same page, usually two to four weeks later | 47 | 309 |
-| Contact check, another page | 7 | 42 |
+| Contact check, another page | 7 | 36 |
 | Listing, another page | 25 (13 published) | 91 |
 | Listing, same page | 3 | 24 |
 
@@ -366,6 +366,6 @@ The grouping is in `/root/backups/blocked-review-20270101/groups.json`.
 
 **Tested:** 634 factory tests pass, 12 of them new. On a separate Paperclip copy a real recovery worker closed the two older checks of one provider and left the newest, another provider and the venue checks alone. A dry run on the live list, with closing switched off, chose four tasks, each with a newer held one, and no venue check qualified for a repeat.
 
-**Expected effect:** about 14 of the 45 tasks a day that stay blocked. The rest are first-time checks that lack evidence; this does not change them.
+**Expected effect (estimate):** about 10 fewer of the roughly 45 tasks a day that stay blocked: 142 venue repeats in the two weeks before. Closing older contact checks and listings adds at most about 4 a day, probably less: in the dry run 11 of 15 older ones had to stay open. First-time checks that lack evidence are not changed.
 
 **Not installed yet**; that waits for the owner.
