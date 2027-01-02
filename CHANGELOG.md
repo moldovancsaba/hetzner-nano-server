@@ -10,7 +10,7 @@ Sections used: **Added** (new capability), **Changed** (behaviour, policy or def
 
 ### Changed
 
-- The research factory repeats fewer held checks: a venue check is not run again at once with the same method, a venue page with a held check is not queued again, and of several held checks for one provider or listing only the newest stays open. **Not on the host yet.** Details: [docs/HISTORY.md](docs/HISTORY.md).
+- The research factory repeats fewer held checks: a venue check is not run again at once with the same method, a venue page with a held check is not queued again, and of several held checks for one provider or listing only the newest stays open. On the host since 02:23 UTC. Details: [docs/HISTORY.md](docs/HISTORY.md).
 
 ## 2027-01-01
 

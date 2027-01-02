@@ -368,4 +368,4 @@ The grouping is in `/root/backups/blocked-review-20270101/groups.json`.
 
 **Expected effect (estimate):** about 10 fewer of the roughly 45 tasks a day that stay blocked: 142 venue repeats in the two weeks before. Closing older contact checks and listings adds at most about 4 a day, probably less: in the dry run 11 of 15 older ones had to stay open. First-time checks that lack evidence are not changed.
 
-**Not installed yet**; that waits for the owner.
+**Installed** at 02:23:17 UTC on the owner's yes, with no run active; the service came back healthy. The previous files are in `/root/backups/factory-repeats-20270102/old` on the host.
