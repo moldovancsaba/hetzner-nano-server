@@ -344,3 +344,28 @@ The first four groups without an open packet, 996 tasks, need no further work. T
 The grouping is in `/root/backups/blocked-review-20270101/groups.json`.
 
 **Closed:** after the owner's "Close the 996 tasks", 830 older repeats were set to `cancelled` and 166 tasks to `done`, all given to the reviewer, between 22:00 and 22:22 UTC; five as a trial first. Each was checked just before for being unchanged, without a run and without an open packet; none was skipped. No closed task or parent of one ran again, and the 27 factory runs in that time ended without a failure. 1,314 tasks remain blocked: the 1,313 kept and one new. The previous state and the reason for each closed task are in `/root/backups/blocked-review-20270101/before.json`.
+
+## 2027-01-02: fewer repeats of held checks
+**Measured on the factory's own history since 28 October:**
+
+| Repeat of a held check | Solved | Not solved |
+|---|---|---|
+| Venue check, run again at once with the same method | 4 (each only found more pages to check) | 385 |
+| Same venue page queued again | 0 | 53 |
+| Contact check, same page, usually two to four weeks later | 47 | 309 |
+| Contact check, another page | 7 | 42 |
+| Listing, another page | 25 (13 published) | 91 |
+| Listing, same page | 3 | 24 |
+
+**Change:**
+- `autonomy.py`: a venue check earns its automatic repeat only if it ran before the current method was released (`CONTRACT_SINCE`; move it together with the version). Research keeps its one repeat, because its model answers vary.
+- `venue_identity.py`, `engine_ops.py`: `page#top` counts as the same page, and a page whose latest check is held is not queued again. The recovery round still watches held pages for changes.
+- `company_ops.py`, `retire_repeats`: repeats of contact checks and listings stay, because they do succeed. The recovery round closes the older held one as cancelled, at most ten per round, and only if it has no open packet, search or successor and nothing changed.
+
+**Limits:** Paperclip refuses an agent's close once a task belongs to the reviewer, so held venue checks are not tidied up; they are only no longer repeated. When an older listing task with another page is closed, that page is no longer watched for changes.
+
+**Tested:** 634 factory tests pass, 12 of them new. On a separate Paperclip copy a real recovery worker closed the two older checks of one provider and left the newest, another provider and the venue checks alone. A dry run on the live list, with closing switched off, chose four tasks, each with a newer held one, and no venue check qualified for a repeat.
+
+**Expected effect:** about 14 of the 45 tasks a day that stay blocked. The rest are first-time checks that lack evidence; this does not change them.
+
+**Not installed yet**; that waits for the owner.

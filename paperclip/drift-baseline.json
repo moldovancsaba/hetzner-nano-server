@@ -5,6 +5,11 @@
    "repo": "ce247ded7cc351da1c9db75f53e1e58d73074739ba66cf3fda6f5674e10e9b7e",
    "server": "d8a9ac8d82ffb7c85c3f372210a6b3a621b6b8cde6ee9ab6824548449cfa86f4"
   },
+  "paperclip/factory/autonomy.py": {
+   "reason": "repeat fix of 2027-01-02, tested, not yet installed; remove this entry after the install",
+   "repo": "cc0817504ccf68e13aa686710dcdc839ae05f409b08ecde53944264614d081d8",
+   "server": "64e75257096fe9715295b6db7db6758e40bab585462d84b3b8fc0a7cefde5e6f"
+  },
   "paperclip/factory/brave-plan.json": {
    "reason": "wording of one note about storing Brave results; no setting changes",
    "repo": "ec763034c824ff98dcc36c30e6a142e6e5cd4a3df396c7a78c6d3b5da92bf563",
@@ -20,6 +25,16 @@
    "repo": "efee249b9cd327df5178459fa3d73cbfc7000aeb7ba4507acec6b3939366faac",
    "server": "f973bbd4c79380726a532357150c2d03be4e4b932ebd91f0492db08cd7a84754"
   },
+  "paperclip/factory/company_ops.py": {
+   "reason": "repeat fix of 2027-01-02, tested, not yet installed; remove this entry after the install",
+   "repo": "1b58a6a70f94200f685b47eba6241cba3a08e4ae95a91fafd4e5dd566d0d72cf",
+   "server": "39dfe382d8f40f8c578c25b744d57c95021a48a8068aed9227677f4a183dac21"
+  },
+  "paperclip/factory/engine_ops.py": {
+   "reason": "repeat fix of 2027-01-02, tested, not yet installed; remove this entry after the install",
+   "repo": "295e7ef3f4b532cdcdfeb67dd01c9a9eebb354b79c52754d24df00ff754bba13",
+   "server": "3c0c062009e08520e2a803ff46bd5315d71c9f06592b591463feb960fea1a4eb"
+  },
   "paperclip/factory/publishing-canonical-gate.json": {
    "reason": "evidence record; never deployed to the factory host",
    "repo": "ecb6b1d09b65713ff7f7fda40f146f13689431eef646fbb19c50af550ceac6a7",
@@ -29,6 +44,11 @@
    "reason": "comment only; verified by syntax-tree comparison with the host copy",
    "repo": "4d5656499dba3e2674a2737c0162ae0b0713124d6508b7cc9432802e2c5793be",
    "server": "9c9073b7b4562ef20265c964f88023043f765fb7fbb32247559a4a32a3d726cc"
+  },
+  "paperclip/factory/venue_identity.py": {
+   "reason": "repeat fix of 2027-01-02, tested, not yet installed; remove this entry after the install",
+   "repo": "814407e43460f9b6d08866157412ada3d90e1977fbce074363fde6724aca5514",
+   "server": "ec258d76635eaa4e5744d13935944867a876920cdfed171d24fc6297e07b7a12"
   },
   "paperclip/local-ai.json": {
    "reason": "status wording of agent_status only",
